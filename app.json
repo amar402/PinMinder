@@ -2,6 +2,7 @@
   "expo": {
     "name": "PinMinder",
     "slug": "pinminder",
+    "scheme": "pinminder",
     "version": "0.1.0",
     "orientation": "default",
     "platforms": ["ios", "android"],
@@ -15,8 +16,12 @@
     },
     "plugins": [
       "expo-dev-client",
+      ["expo-sharing", {
+        "ios": { "enabled": true, "activationRule": { "supportsText": true, "supportsWebUrlWithMaxCount": 1 } },
+        "android": { "enabled": true, "singleShareMimeTypes": ["text/plain"] }
+      }],
       "expo-font",
-      ["expo-sqlite", { "useSQLCipher": true }],
+      ["expo-sqlite", { "useSQLCipher": true, "customBuildFlags": "-DSQLITE_ENABLE_RTREE=1" }],
       "expo-secure-store",
       ["expo-image-picker", {
         "cameraPermission": "Take a reference photo for a reminder.",

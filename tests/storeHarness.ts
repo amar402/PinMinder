@@ -1,3 +1,4 @@
+import { spatialMigration } from '../src/db/migrations/spatial';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import type { SQLiteDatabase } from 'expo-sqlite';
@@ -9,6 +10,7 @@ export function testStore() {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys = ON;');
   sqlite.exec(initialMigration);
+  sqlite.exec(spatialMigration);
   const client = {
     prepareSync(query: string) {
       const statement = sqlite.prepare(query);

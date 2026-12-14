@@ -1,3 +1,4 @@
+import { motion } from './eligibility';
 import { eq } from 'drizzle-orm';
 import * as Location from 'expo-location';
 import { AndroidImportance, IosAuthorizationStatus, requestPermissionsAsync, setNotificationChannelAsync } from 'expo-notifications';
@@ -12,10 +13,10 @@ export const TASK = 'pinminder-geofences-v1';
 export const ANCHOR = 'anchor';
 export const CHANNEL = 'nearby-reminders';
 
-async function currentPoint(fresh = false): Promise<Point> {
+async function currentPoint(fresh = false) {
   const last = fresh ? null : await Location.getLastKnownPositionAsync({ maxAge: 30_000, requiredAccuracy: 250 });
   const fix = last ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-  return { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+  return { speed: fix.coords.speed, latitude: fix.coords.latitude, longitude: fix.coords.longitude };
 }
 
 export async function getCurrentPin(): Promise<Point> {
@@ -52,7 +53,7 @@ async function reconcile(anchorExited: boolean): Promise<string> {
     return state.enabled ? 'Add an active reminder to monitor a place.' : 'Nearby alerts are off.';
   }
   if (!(await Location.getBackgroundPermissionsAsync()).granted) throw new Error('Restore background location in Settings to resume nearby alerts.');
-  const here = await currentPoint(anchorExited);
+  const { speed, ...here } = await currentPoint(anchorExited);
   if (!getRadar(db).enabled) return 'Nearby alerts are off.';
   const previous = state.anchorLat !== null && state.anchorLon !== null
     ? { latitude: state.anchorLat, longitude: state.anchorLon } : null;
@@ -83,7 +84,7 @@ async function reconcile(anchorExited: boolean): Promise<string> {
   const regions: Location.LocationRegion[] = [
     { ...anchor, identifier: ANCHOR, radius: ANCHOR_RADIUS, notifyOnEnter: false, notifyOnExit: true },
     ...sites.map(({ latitude, longitude, id }) => ({
-      latitude, longitude, identifier: id, radius: PASS_BY_RADIUS, notifyOnEnter: true, notifyOnExit: false,
+      latitude, longitude, identifier: id, radius: !id.startsWith("pin/") && motion(speed) === "walking" ? 200 : PASS_BY_RADIUS, notifyOnEnter: true, notifyOnExit: false,
     })),
   ];
   await Location.startGeofencingAsync(TASK, regions);

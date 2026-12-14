@@ -25,12 +25,14 @@ export const photos = sqliteTable('item_photos', {
 });
 
 export const cachedPois = sqliteTable('cached_pois', {
-  osmId: text('osm_id').primaryKey(),
+  id: integer('id').primaryKey(),
+  osmId: text('osm_id').notNull().unique(),
   name: text('name').notNull(),
   brand: text('brand'),
   category: text('category').notNull(),
   latitude: real('lat').notNull(),
   longitude: real('lon').notNull(),
+  openingHours: text('opening_hours'),
   mallGroupId: text('mall_group_id'),
   expiresAt: integer('expires_at').notNull(),
 });

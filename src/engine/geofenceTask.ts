@@ -1,3 +1,4 @@
+import { motion, openAt } from './eligibility';
 import { and, eq, gt } from 'drizzle-orm';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
@@ -24,8 +25,12 @@ TaskManager.defineTask<RegionEvent>(TASK, async ({ data, error }) => {
     return;
   }
   if (data.eventType !== Location.GeofencingEventType.Enter) return;
+  const store = !id.startsWith("pin/");
+  const fix = store ? await Location.getLastKnownPositionAsync({ maxAge: 30000, requiredAccuracy: 100 }).catch(() => null) : null;
+  if (!getRadar(db).enabled || motion(fix?.coords.speed) === "fast") return;
   const now = Date.now();
   const places = db.select().from(cachedPois).where(and(eq(cachedPois.osmId, id), gt(cachedPois.expiresAt, now))).all();
+  if (store && openAt(places[0]?.openingHours, new Date(now)) === false) return;
   const site = sitesFor(activeTargets(db), places).get(id);
   if (!site) return;
   const claimed = [...site.itemIds].filter(itemId => claimAlert(db, itemId, now));

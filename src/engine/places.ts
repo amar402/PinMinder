@@ -5,6 +5,7 @@ export type TargetType = 'EXACT_PIN' | 'BRAND' | 'CATEGORY';
 export type Target = { itemId: string; targetType: TargetType; targetValue: string };
 export type Place = Point & {
   osmId: string;
+  openingHours?: string | null;
   name: string;
   brand: string | null;
   category: string;

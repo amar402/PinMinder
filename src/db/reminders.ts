@@ -54,10 +54,15 @@ export const getRadar = (db: Database) => db.select().from(radar).where(eq(radar
 
 export function cachedPlaces(db: Database, now: number, boxes: Bounds[]) {
   if (boxes.length === 0) return [];
+  // R-tree coordinates round outwards. Recheck exact bounds on the candidate rows.
+  const candidates = boxes.map(([south, west, north, east]) =>
+    sql`SELECT id FROM poi_bounds WHERE north >= ${south} AND south <= ${north}
+      AND east >= ${west} AND west <= ${east}`);
+  const indexed = sql`${cachedPois.id} IN (${sql.join(candidates, sql` UNION ALL `)})`;
   const local = boxes.map(([south, west, north, east]) => and(
     between(cachedPois.latitude, south, north), between(cachedPois.longitude, west, east),
   ));
-  return db.select().from(cachedPois).where(and(gt(cachedPois.expiresAt, now), or(...local))).all();
+  return db.select().from(cachedPois).where(and(indexed, gt(cachedPois.expiresAt, now), or(...local))).all();
 }
 
 export function saveLookup(db: Database, query: string, places: Place[], now: number, expiresAt: number) {
@@ -65,7 +70,7 @@ export function saveLookup(db: Database, query: string, places: Place[], now: nu
     tx.delete(cachedPois).where(lte(cachedPois.expiresAt, now)).run();
     tx.delete(lookups).where(lte(lookups.expiresAt, now)).run();
     for (const place of places) {
-      const row = { ...place, expiresAt };
+      const row = { ...place, openingHours: place.openingHours ?? null, expiresAt };
       tx.insert(cachedPois).values(row).onConflictDoUpdate({ target: cachedPois.osmId, set: row }).run();
     }
     tx.insert(lookups).values({ query, expiresAt }).onConflictDoUpdate({ target: lookups.query, set: { expiresAt } }).run();
