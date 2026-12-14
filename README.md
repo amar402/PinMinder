@@ -1,21 +1,21 @@
 # PinMinder 📍
 
-**Local-first, proximity-based shopping & errand reminders powered by OpenStreetMap.**
-
-Save a photo of a pullover, add your size and target price, and choose **any branch** of a retailer such as Walmart or Best Buy. If the store itself doesn’t matter, choose a category such as clothing or electronics. PinMinder can remind you when you arrive near a match.
+**Your personal shopping & errand radar -> triggered by where you are, not a clock.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Built with Expo](https://img.shields.io/badge/Built%20with-Expo%20%26%20TypeScript-000020.svg)](https://expo.dev)
-[![Map data: OpenStreetMap](https://img.shields.io/badge/Map%20Data-OpenStreetMap-7EBC6F.svg)](https://www.openstreetmap.org/copyright)
+[![Built with Expo](https://img.shields.io/badge/Expo-React%20Native%20%7C%20TypeScript-000020.svg)](https://expo.dev)
+[![Map Data: OpenStreetMap](https://img.shields.io/badge/Powered%20by-OpenStreetMap-7EBC6F.svg)](https://www.openstreetmap.org)
+[![Privacy: 100% Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-success.svg)](#privacy--security)
 
-## Why PinMinder?
+> **Stop setting 5:00 PM alarms for errands you only run when you're in the neighborhood.**
 
-An errand often has several possible destinations. A reminder for “buy batteries” can follow whichever electronics store happens to be on today’s route.
+Spot a pullover jacket, a gift, or a household item you want? Snap a photo, jot down your size and target price, and bind it to **any branch of a retailer** (like *Walmart* or *Best Buy*) or an **entire store category** (like *Clothing* or *Electronics*). 
 
-- **Choose the places that count.** Match a whole chain, a store category or a single pin. The community-maintained taxonomy includes OSM tags such as `shop=clothes` and `shop=toys`.
-- **Keep the list on your phone.** Capture items offline and store photos, notes and pins in encrypted SQLite. Store discovery uses public OpenStreetMap data and works without a paid map API key or a PinMinder account.
-- **Give each reminder a cooldown.** A reminder can alert once every 24 hours. Multiple items at the same place share one notification.
+The next time you walk past—or step inside—a matching store, **PinMinder** nudges you with the photo, notes, and price right when it matters.
 
+* 🎯 **Chain & Category Geofencing:** No more pinning one street address. Match *any* store in a chain or category nationwide.
+* 🧠 **Anti-Spam Smart Triggers:** Filters out highway drive-bys, verifies in-store dwell time, and respects cooldowns.
+* 🔒 **100% Local-First & Encrypted:** Photos, coordinates, and lists never leave your device. Powered by OpenStreetMap with zero cloud accounts or paid API keys.
 ## Features
 
 | In the development build | How it works |
