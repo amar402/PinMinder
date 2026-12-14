@@ -10,6 +10,15 @@ ${marker}
 subprojects {
     configurations.configureEach {
         resolutionStrategy.eachDependency { details ->
+            // Patch transitive Android runtime packages without downgrading future versions.
+            if ([details.requested.group, details.requested.name, details.requested.version].join(':') == 'com.google.code.gson:gson:2.8.6') {
+                details.useVersion '2.13.2'
+                details.because 'GHSA-4jrv-ppp4-jm57'
+            }
+            if ([details.requested.group, details.requested.name, details.requested.version].join(':') == 'commons-io:commons-io:1.4') {
+                details.useVersion '2.22.0'
+                details.because 'GHSA-gwrp-pvrq-jmwv'
+            }
             if (details.requested.group == 'io.github.ronickg' &&
                 details.requested.name == 'openssl' &&
                 details.requested.version == '3.3.2-1') {
