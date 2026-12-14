@@ -65,6 +65,7 @@ export function parsePlaces(payload: unknown): Place[] {
     const osmId = row.type + '/' + row.id;
     places.set(osmId, {
       ...point, osmId, category: 'shop=' + shop, brand: typeof brand === 'string' ? brand : null,
+      ...(typeof row.tags.opening_hours === "string" ? { openingHours: row.tags.opening_hours } : {}),
       name: typeof name === 'string' && name ? name : typeof brand === 'string' && brand ? brand : shop.replaceAll('_', ' '),
     });
   }

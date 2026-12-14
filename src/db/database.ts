@@ -1,3 +1,4 @@
+import { spatialMigration } from './migrations/spatial';
 import { getRandomBytesAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { openDatabaseSync } from 'expo-sqlite';
@@ -18,10 +19,11 @@ async function openStore() {
     if (!cipher?.cipher_version) throw new Error('Install a PinMinder native build with SQLCipher to save reminders.');
     native.execSync(`PRAGMA key = "x'${key}'"`);
     const version = native.getFirstSync<{ user_version: number }>('PRAGMA user_version')!.user_version;
-    if (version > 1) throw new Error('Update PinMinder to read this database.');
+    if (version > 2) throw new Error('Update PinMinder to read this database.');
     if (!savedKey) await SecureStore.setItemAsync(KEY_NAME, key, keyOptions);
     native.execSync('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
     if (version === 0) native.withTransactionSync(() => native.execSync(initialMigration));
+    if (version < 2) native.withTransactionSync(() => native.execSync(spatialMigration));
     return drizzle(native, { schema });
   } catch (error) {
     native.closeSync();

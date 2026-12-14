@@ -109,3 +109,20 @@ test('native entries retry after delivery failure, suppress duplicates, and igno
   await enter('pin/0,0');
   expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
 });
+
+test('closed and fast entries leave the cooldown available for a walking visit', async () => {
+  addReminder(store.db, { ...draft, targetType: 'BRAND', targetValue: 'Best Buy' });
+  const location = (speed: number) => ({ coords: { latitude: 0, longitude: 0, speed } } as Location.LocationObject);
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(location(1));
+  jest.mocked(fetchPlaces).mockResolvedValueOnce([{ osmId:'node/1', name:'Best Buy', category:'shop=electronics',
+    latitude:0, longitude:0, brand:null, openingHours:'off' }]);
+  await setMonitoring(true);
+  expect(jest.mocked(Location.startGeofencingAsync).mock.calls[0]![1]?.[1]?.radius).toBe(200);
+  await enter('node/1');
+  store.sqlite.exec("UPDATE cached_pois SET opening_hours='24/7'");
+  jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValueOnce(location(8));
+  await enter('node/1');
+  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  await enter('node/1');
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+});

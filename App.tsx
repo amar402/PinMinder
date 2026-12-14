@@ -1,3 +1,5 @@
+import { clearSharedPayloads, getSharedPayloads } from 'expo-sharing';
+import { productFields } from './src/components/product';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Image, Linking, Modal, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -50,14 +52,34 @@ function Home() {
   const [status, setStatus] = useState('');
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [capture, setCapture] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [capture, setCapture] = useState<ReturnType<typeof productFields> | null>(null);
+  useEffect(() => {
+    if (!db || capture) return;
+    function receive() {
+      // Read raw text only. Resolving URLs would contact the shared website.
+      const payload = getSharedPayloads();
+      if (!payload.length) return;
+      const text = payload.filter(p => p.shareType === 'text' || p.shareType === 'url')
+        .map(p => p.value).join('\n').trim();
+      clearSharedPayloads();
+      if (text) {
+        setSelected(null);
+        setCapture(productFields(text));
+      }
+    }
+    receive();
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') receive();
+    });
+    return () => listener.remove();
+  }, [db, capture]);
   const [completed, setCompleted] = useState(false);
   const revision = useRef(0);
   const openNotification = useCallback((response: Notifications.NotificationResponse | null) => {
     if (!response) return;
     const itemId = response.notification.request.content.data?.itemId;
-    setCapture(false);
+    setCapture(null);
     setCompleted(false);
     setSelected(typeof itemId === 'string' ? itemId : null);
     Notifications.clearLastNotificationResponse();
@@ -130,7 +152,7 @@ function Home() {
             {enabled && <Button label="Refresh" secondary disabled={syncing} onPress={() => void sync()} />}
           </View>
         </View>
-        <View style={styles.spread}><Text accessibilityRole="header" style={styles.subheading}>My reminders</Text><Button label="Add reminder" onPress={() => setCapture(true)} /></View>
+        <View style={styles.spread}><Text accessibilityRole="header" style={styles.subheading}>My reminders</Text><Button label="Add reminder" onPress={() => setCapture(productFields(''))} /></View>
         <View style={styles.options}>
           <Button label={'Active (' + rows.filter(item => item.status === 'ACTIVE').length + ')'} secondary={completed} selected={!completed} onPress={() => setCompleted(false)} />
           <Button label={'Completed (' + rows.filter(item => item.status === 'COMPLETED').length + ')'} secondary={!completed} selected={completed} onPress={() => setCompleted(true)} />
@@ -144,9 +166,9 @@ function Home() {
         <Text accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright').catch(() => Alert.alert('Could not open OpenStreetMap.'))} style={styles.fine}>Store data © OpenStreetMap contributors</Text>
       </>}
     </ScrollView>
-    {db && capture && <Modal visible animationType="slide" onRequestClose={() => setCapture(false)}>
-      <CaptureScreen onClose={() => setCapture(false)} onSave={draft => {
-        addReminder(db, draft); changed(); setCompleted(false); setCapture(false);
+    {db && capture && <Modal visible animationType="slide" onRequestClose={() => setCapture(null)}>
+      <CaptureScreen initial={capture} onClose={() => setCapture(null)} onSave={draft => {
+        addReminder(db, draft); changed(); setCompleted(false); setCapture(null);
       }} />
     </Modal>}
     {db && detail && !capture && <Modal visible animationType="slide" onRequestClose={() => setSelected(null)}>

@@ -18,3 +18,10 @@ Update the Drizzle declarations in `src/db/schema.ts` and add a versioned forwar
 4. Complete or delete a reminder. Verify it stops contributing monitored places. Check the denied-permission and disabled-location flows on both platforms.
 
 Use a public test location in examples. Keep personal coordinates, receipts, product photos and device logs with identifying details out of public issues.
+
+### Device checks for smarter reminders
+
+- Upgrade a populated v1 development build in place. Confirm that photos, pins and completed items survive, then refresh store data.
+- Share plain text and an HTTPS link with PinMinder closed and again with it open. Cancel one draft, save another and verify that resuming does not reimport it.
+- Scan a price tag with an SKU and a brand. Check manual corrections and retry offline after model installation. Confirm that a prefilled title survives scanning.
+- Check store entry while closed, then while open. As a passenger, test a fast pass-by, leave the region and return on foot. Record the speed fix age and whether the later visit still alerts. Avoid sharing personal coordinates.

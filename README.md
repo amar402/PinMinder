@@ -22,11 +22,21 @@ An errand often has several possible destinations. A reminder for “buy batteri
 | --- | --- |
 | Quick capture | Save a title, reference photo, product URL, and notes for a price, size or SKU. |
 | Retailer, store type or exact pin | Enter a chain name, choose a category, or enter coordinates. A one-time location fix can fill in a pin. |
-| Nearby alerts | The OS monitors 500 m entry regions. Tap a single-item notification to see the photo and notes. Mark the errand complete or reopen it later. |
+| Nearby alerts | The OS monitors 500 m regions, reduced to 200 m for stores when walking at registration. Tap a single-item notification to see the photo and notes. Mark the errand complete or reopen it later. |
 | Dynamic store cache | Leaving a 5 km anchor prompts a lookup in a roughly 10 km-wide search box. PinMinder registers up to 15 matching places alongside the anchor and caches successful lookups for 30 days. |
 | Offline use | Exact pins work offline. While disconnected, retailer and category reminders can use previously cached stores until their entries expire. |
 
-Speed filtering, two-minute in-store dwell, mall grouping and JSON backup are on the [roadmap](#roadmap).
+Two-minute in-store dwell, mall grouping and JSON backup are on the [roadmap](#roadmap).
+
+## Smarter reminders
+
+**Store entries.** Before claiming the 24-hour cooldown, PinMinder checks cached OSM `opening_hours` against device local time. It understands weekly day lists and ranges, split shifts, overnight intervals, `24/7` and `off`. Missing or unsupported schedules such as public holidays allow the alert. Store data may be stale, and the phone's time zone may differ near a border.
+
+A cached fix up to 30 seconds old with accuracy within 100 m suppresses store alerts above 20 km/h. A speed of 0.5–2 m/s at region registration selects the walking radius. This estimate uses no continuous polling or motion permissions. Unknown speeds allow alerts. A skipped entry needs another crossing to alert. Exact pins ignore both filters.
+
+**Capture.** Share text or a web URL to PinMinder, or choose **Scan price tag** in a new reminder. Review the suggested title and notes (including visible price, SKU and brand), choose a target and save. Shared URLs are never fetched for previews. A bare URL needs a title. Apple Vision and Android ML Kit process images locally. Android may need an initial model download via Google Play services. Manual entry remains available.
+
+**Spatial lookup.** A SQLite R-tree inside the encrypted database narrows the cache to overlapping search boxes before exact coordinate checks, target matching and distance ranking. Insert, move and delete triggers keep it current. The version 2 migration indexes existing stores and invalidates lookup coverage so hours can refresh. Region entry still uses a direct OSM ID lookup.
 
 ## Tech Stack
 
@@ -65,7 +75,9 @@ Use Node.js 24.3+ in the 24.x line, or Node.js 26+, with npm. Android developmen
    npm ci
    ```
 
-2. Build and run the app for your platform. Each command starts Metro and lets you select a device.
+2. Rebuild native projects after upgrading from the original version. For a clean checkout the commands below generate them automatically. For existing generated projects, preserve any manual native changes before regenerating with `npx expo prebuild --clean`. Local iOS signing needs the app group `group.io.github.amar402.pinminder` on the app and share extension.
+
+   Build and run the app for your platform. Each command starts Metro and lets you select a device.
 
    ```bash
    npm run android -- --device
@@ -105,8 +117,8 @@ PinMinder/
 
 - [x] **v0.1.0 foundation** — Encrypted SQLite schema, retailer and store-type taxonomy, and automated checks.
 - [ ] **v0.2.0 capture and nearby alerts** — Capture, photos and native geofencing are implemented in the development build. Field verification on physical iOS and Android devices remains open.
-- [ ] **v0.3.0 smarter triggers** — Highway speed gate, two-minute in-store dwell within a 50 m area and user-configurable cooldowns.
-- [ ] **v0.4.0 expanded workflows** — Mall grouping, iOS and Android share-sheet capture, and JSON export/import.
+- [ ] **v0.3.0 smarter triggers** — Two-minute in-store dwell within a 50 m area and user-configurable cooldowns.
+- [ ] **v0.4.0 expanded workflows** — Mall grouping and JSON export/import.
 
 ## Contributing
 

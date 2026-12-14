@@ -1,3 +1,4 @@
+import { productFields } from '../components/product';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,10 +9,10 @@ import { getCurrentPin } from '../engine/geofenceManager';
 import { brands, categories, type TargetType } from '../engine/places';
 
 const modes = { BRAND: 'Retailer', CATEGORY: 'Store type', EXACT_PIN: 'Exact pin' } as const;
-export function CaptureScreen({ onSave, onClose }: { onSave: (draft: Draft) => void; onClose: () => void }) {
-  const [title, setTitle] = useState('');
-  const [notes, setNotes] = useState('');
-  const [url, setUrl] = useState('');
+export function CaptureScreen({ initial, onSave, onClose }: { initial: ReturnType<typeof productFields>; onSave: (draft: Draft) => void; onClose: () => void }) {
+  const [title, setTitle] = useState(initial.title);
+  const [notes, setNotes] = useState(initial.notes);
+  const [url, setUrl] = useState(initial.url);
   const [mode, setMode] = useState<TargetType>('BRAND');
   const [brand, setBrand] = useState('');
   const [category, setCategory] = useState(Object.keys(categories)[0] ?? '');
@@ -32,6 +33,16 @@ export function CaptureScreen({ onSave, onClose }: { onSave: (draft: Draft) => v
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.spread}><Text accessibilityRole="header" style={styles.heading}>New reminder</Text><Button secondary label="Cancel" onPress={onClose} disabled={busy} /></View>
+        <Button secondary label="Scan price tag" disabled={busy} onPress={() => void perform(async () => {
+          const photo = await capturePhoto(true);
+          if (!photo) return;
+          if (!jpeg) setJpeg(photo.jpeg);
+          if (!photo.text) throw new Error('No text found. Try better lighting or enter details manually.');
+          const fields = productFields(photo.text);
+          setTitle(old => old || fields.title);
+          setNotes(old => [old, title ? photo.text : fields.notes].filter(Boolean).join('\n').slice(0,4000));
+          setUrl(old => old || fields.url);
+        })} />
         <Field label="What do you need?" value={title} onChangeText={setTitle} maxLength={160} placeholder="Navy fleece pullover" />
         <View style={styles.field}><Text style={styles.label}>Remind me near</Text>
           <View style={styles.options}>{(Object.keys(modes) as TargetType[]).map(key =>
@@ -53,7 +64,7 @@ export function CaptureScreen({ onSave, onClose }: { onSave: (draft: Draft) => v
         <Field label="Reference link (optional)" placeholder="https://" value={url} onChangeText={setUrl} keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={2048} />
         {jpeg && <Image accessibilityLabel="Reference photo" style={styles.photo} source={{ uri: 'data:image/jpeg;base64,' + jpeg }} resizeMode="contain" />}
         <View style={styles.options}><Button secondary label={jpeg ? 'Retake photo' : 'Take a photo'} disabled={busy} onPress={() => void perform(async () => {
-          const photo = await capturePhoto(); if (photo) setJpeg(photo);
+          const photo = await capturePhoto(); if (photo) setJpeg(photo.jpeg);
         })} />{jpeg && <Button secondary label="Remove photo" disabled={busy} onPress={() => setJpeg(null)} />}</View>
         {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         <Button label="Save reminder" disabled={busy} onPress={() => void perform(() =>
