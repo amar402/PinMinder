@@ -1,8 +1,23 @@
 # PinMinder 📍
 
-**Local-first, proximity-based shopping & errand reminders powered by OpenStreetMap.**
+**Your personal shopping & errand radar -> triggered by where you are, not a clock.**
 
-Save a photo of a pullover, add your size and target price, and choose **any branch** of a retailer such as Walmart or Best Buy. If the store itself doesn’t matter, choose a category such as clothing or electronics. PinMinder can remind you when you arrive near a match.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Built with Expo](https://img.shields.io/badge/Expo-React%20Native%20%7C%20TypeScript-000020.svg)](https://expo.dev)
+[![Map Data: OpenStreetMap](https://img.shields.io/badge/Powered%20by-OpenStreetMap-7EBC6F.svg)](https://www.openstreetmap.org)
+[![Privacy: 100% Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-success.svg)](#privacy--security)
+
+[Download the Android APK](#install-on-android) · [iPhone and iPad](#iphone-and-ipad)
+
+> **Stop setting 5:00 PM alarms for errands you only run when you're in the neighborhood.**
+
+Spot a pullover jacket, a gift, or a household item you want? Snap a photo, jot down your size and target price, and bind it to **any branch of a retailer** (like *Walmart* or *Best Buy*) or an **entire store category** (like *Clothing* or *Electronics*). 
+
+The next time you walk past—or step inside—a matching store, **PinMinder** nudges you with the photo, notes, and price right when it matters.
+
+* 🎯 **Chain & Category Geofencing:** No more pinning one street address. Match *any* store in a chain or category nationwide.
+* 🧠 **Anti-Spam Smart Triggers:** Filters out highway drive-bys, verifies in-store dwell time, and respects cooldowns.
+* 🔒 **100% Local-First & Encrypted:** Photos, coordinates, and lists never leave your device. Powered by OpenStreetMap with zero cloud accounts or paid API keys.
 
 ## Install on Android
 
@@ -33,21 +48,13 @@ Run `sha256sum PinMinder-0.2.1.apk` on Linux, `shasum -a 256 PinMinder-0.2.1.apk
 
 1. Tap **Add reminder**, enter an item, then choose **Exact pin**. Enter coordinates or tap **Use current location**. Tap **Save reminder**.
 2. Turn on the switch beside **Nearby alerts**. Allow notifications and precise location. For alerts while the app is closed, open **Settings → Apps → PinMinder → Permissions → Location** and choose **Allow all the time**. Return to PinMinder and check that the switch is on.
-3. Leave the 500 m area around your pin and return. Android can delay alerts. Once a reminder fires, it has a 24-hour cooldown.
+3. Leave the 500 m area around your pin and return. Android can delay alerts. Tap the notification to see the reminder. Once it fires, it has a 24-hour cooldown.
 
-You can save reminders with alerts off. Camera access is only needed for photos and tag scans. Exact pins work offline. Finding new stores needs an internet connection.
+You can save reminders with alerts off. Camera access is only needed for photos and tag scans. Exact pins work offline. Looking up stores sends a rounded search area and store filters to Overpass. [How location data is used](#privacy--security)
 
 ### iPhone and iPad
 
 The APK works only on Android. There’s no public TestFlight or App Store build yet. To install from source on a Mac, follow [Build from source](#build-from-source) and use the iOS command.
-
-## Why PinMinder?
-
-An errand often has several possible destinations. A reminder for “buy batteries” can follow whichever electronics store happens to be on today’s route.
-
-- **Choose the places that count.** Match a whole chain, a store category or a single pin. The community-maintained taxonomy includes OSM tags such as `shop=clothes` and `shop=toys`.
-- **Keep the list on your phone.** Capture items offline and store photos, notes and pins in encrypted SQLite. Store discovery uses public OpenStreetMap data and works without a paid map API key or a PinMinder account.
-- **Give each reminder a cooldown.** A reminder can alert once every 24 hours. Multiple items at the same place share one notification.
 
 ## Features
 
