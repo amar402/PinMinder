@@ -24,7 +24,9 @@ export async function getCurrentPin(): Promise<Point> {
   return currentPoint();
 }
 
-export async function setMonitoring(enabled: boolean) {
+let lookup: AbortController | undefined;
+
+export async function setMonitoring(enabled: boolean, onChange?: (value: boolean) => void) {
   const db = await database();
   if (enabled) {
     if (Platform.OS === 'android') await setNotificationChannelAsync(CHANNEL, {
@@ -40,6 +42,8 @@ export async function setMonitoring(enabled: boolean) {
     if (!background.granted) throw new Error('Set location to Always or Allow all the time in Settings to enable nearby alerts.');
   }
   db.update(radar).set({ enabled }).where(eq(radar.id, 1)).run();
+  if (!enabled) lookup?.abort();
+  onChange?.(enabled);
   return refreshRadar();
 }
 
@@ -60,18 +64,40 @@ async function reconcile(anchorExited: boolean): Promise<string> {
   const anchor = !anchorExited && previous && distance(here, previous) < ANCHOR_RADIUS ? previous : here;
   const query = buildQuery(anchor, activeTargets(db));
   const now = Date.now();
+  // Establish offline coverage before waiting on a slow store lookup.
+  const register = async (currentTargets: ReturnType<typeof activeTargets>) => {
+    const places = cachedPlaces(db, Date.now(), searchBoxes(anchor));
+    const sites = nearestSites(here, sitesFor(currentTargets, places).values());
+    const regions: Location.LocationRegion[] = [
+      { ...anchor, identifier: ANCHOR, radius: ANCHOR_RADIUS, notifyOnEnter: false, notifyOnExit: true },
+      ...sites.map(({ latitude, longitude, id }) => ({
+        latitude, longitude, identifier: id, radius: !id.startsWith("pin/") && motion(speed) === "walking" ? 200 : PASS_BY_RADIUS, notifyOnEnter: true, notifyOnExit: false,
+      })),
+    ];
+    await Location.startGeofencingAsync(TASK, regions);
+    db.update(radar).set({ anchorLat: anchor.latitude, anchorLon: anchor.longitude }).where(eq(radar.id, 1)).run();
+    return sites.length;
+  };
   let notice = '';
   const coverage = query && db.select().from(lookups).where(eq(lookups.query, query)).get();
   if (query && (!coverage || coverage.expiresAt <= now)) {
     if (state.lastAttemptAt !== null && now - state.lastAttemptAt < REQUEST_INTERVAL) {
       notice = ' Store lookup can refresh in a minute.';
     } else {
+      const local = activeTargets(db);
+      if (local.some(t => t.targetType === 'EXACT_PIN') || cachedPlaces(db, now, searchBoxes(anchor)).length) {
+        await register(local);
+        if (!getRadar(db).enabled) return 'Nearby alerts are off.';
+      }
       db.update(radar).set({ lastAttemptAt: now }).where(eq(radar.id, 1)).run();
       try {
-        const places = await fetchPlaces(query);
+        lookup = new AbortController();
+        const places = await fetchPlaces(query, lookup);
         saveLookup(db, query, places, now, now + CACHE_TTL);
       } catch {
         notice = ' Store lookup unavailable. Using saved places.';
+      } finally {
+        lookup = undefined;
       }
     }
   }
@@ -79,25 +105,26 @@ async function reconcile(anchorExited: boolean): Promise<string> {
   if (!getRadar(db).enabled) return 'Nearby alerts are off.';
   const currentTargets = activeTargets(db);
   if (!currentTargets.length) return reconcile(false);
-  const places = cachedPlaces(db, Date.now(), searchBoxes(anchor));
-  const sites = nearestSites(here, sitesFor(currentTargets, places).values());
-  const regions: Location.LocationRegion[] = [
-    { ...anchor, identifier: ANCHOR, radius: ANCHOR_RADIUS, notifyOnEnter: false, notifyOnExit: true },
-    ...sites.map(({ latitude, longitude, id }) => ({
-      latitude, longitude, identifier: id, radius: !id.startsWith("pin/") && motion(speed) === "walking" ? 200 : PASS_BY_RADIUS, notifyOnEnter: true, notifyOnExit: false,
-    })),
-  ];
-  await Location.startGeofencingAsync(TASK, regions);
-  db.update(radar).set({ anchorLat: anchor.latitude, anchorLon: anchor.longitude }).where(eq(radar.id, 1)).run();
-  const summary = sites.length === 0 ? 'No matching places found nearby.'
-    : `Watching ${sites.length} ${sites.length === 1 ? 'place' : 'places'}.`;
+  const count = await register(currentTargets);
+  const summary = count === 0 ? 'No matching places found nearby.'
+    : `Watching ${count} ${count === 1 ? 'place' : 'places'}.`;
   return summary + notice;
 }
 
 // Expo replaces the entire native list. Apply refreshes in order when several edits arrive.
 let queue = Promise.resolve<unknown>(undefined);
+let pending: Promise<string> | undefined;
+let needsFreshAnchor = false;
 export function refreshRadar(anchorExited = false): Promise<string> {
-  const next = queue.then(() => reconcile(anchorExited));
+  needsFreshAnchor ||= anchorExited;
+  if (pending) return pending;
+  const next = queue.then(() => {
+    pending = undefined;
+    const fresh = needsFreshAnchor;
+    needsFreshAnchor = false;
+    return reconcile(fresh);
+  });
+  pending = next;
   queue = next.catch(() => undefined);
   return next;
 }

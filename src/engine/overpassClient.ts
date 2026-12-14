@@ -72,9 +72,8 @@ export function parsePlaces(payload: unknown): Place[] {
   return [...places.values()];
 }
 
-export async function fetchPlaces(query: string): Promise<Place[]> {
+export async function fetchPlaces(query: string, controller = new AbortController()): Promise<Place[]> {
   if (new URL(endpoint).protocol !== 'https:') throw new Error('Use an HTTPS Overpass endpoint.');
-  const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 16_000);
   try {
     const response = await fetch(endpoint, {

@@ -126,3 +126,22 @@ test('closed and fast entries leave the cooldown available for a walking visit',
   await enter('node/1');
   expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
 });
+
+test('an exact pin is armed before a slow lookup and queued refreshes coalesce', async () => {
+  addReminder(store.db, draft);
+  addReminder(store.db, {...draft, targetType: 'BRAND', targetValue: 'Best Buy'});
+  let finish!: () => void;
+  const delayed = new Promise<[]>(resolve => { finish = () => resolve([]); });
+  let started!: () => void;
+  const lookup = new Promise<void>(resolve => { started = resolve; });
+  jest.mocked(fetchPlaces).mockImplementationOnce(() => { started(); return delayed; });
+  const enabling = setMonitoring(true);
+  await lookup;
+  expect(Location.startGeofencingAsync).toHaveBeenCalledWith(TASK,
+    expect.arrayContaining([expect.objectContaining({ identifier: 'pin/0,0' })]));
+  const first = refreshRadar();
+  expect(refreshRadar()).toBe(first);
+  finish();
+  await Promise.all([enabling, first]);
+  expect(fetchPlaces).toHaveBeenCalledTimes(1);
+});
