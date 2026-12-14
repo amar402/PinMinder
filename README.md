@@ -7,7 +7,7 @@
 [![Map Data: OpenStreetMap](https://img.shields.io/badge/Powered%20by-OpenStreetMap-7EBC6F.svg)](https://www.openstreetmap.org)
 [![Privacy: 100% Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-success.svg)](#privacy--security)
 
-[Download the Android APK](#install-on-android) · [iPhone and iPad](#iphone-and-ipad)
+[Download the Android APK](https://github.com/amar402/PinMinder/releases/download/v0.2.1/PinMinder-0.2.1.apk) · [Installation steps](#install-on-android) · [iPhone and iPad](#iphone-and-ipad) · [Before and after](docs/android-0.2.1/README.md)
 
 > **Stop setting 5:00 PM alarms for errands you only run when you're in the neighborhood.**
 
