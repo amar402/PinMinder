@@ -4,9 +4,42 @@
 
 Save a photo of a pullover, add your size and target price, and choose **any branch** of a retailer such as Walmart or Best Buy. If the store itself doesn’t matter, choose a category such as clothing or electronics. PinMinder can remind you when you arrive near a match.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Built with Expo](https://img.shields.io/badge/Built%20with-Expo%20%26%20TypeScript-000020.svg)](https://expo.dev)
-[![Map data: OpenStreetMap](https://img.shields.io/badge/Map%20Data-OpenStreetMap-7EBC6F.svg)](https://www.openstreetmap.org/copyright)
+## Install on Android
+
+**[Download PinMinder 0.2.1 APK](https://github.com/amar402/PinMinder/releases/download/v0.2.1/PinMinder-0.2.1.apk)** · [Release notes](https://github.com/amar402/PinMinder/releases/tag/v0.2.1) · [SHA-256 checksum](https://github.com/amar402/PinMinder/releases/download/v0.2.1/PinMinder-0.2.1.apk.sha256)
+
+Android 7.0 or newer · 69 MiB · ARM64, ARMv7 and x86-64. The APK runs on its own without Expo Go, a computer or a PinMinder account.
+
+1. Open the download link on your Android phone. If you use the release page, choose **PinMinder-0.2.1.apk** under **Assets**.
+2. Open the file from **Downloads**. If Android asks for permission, tap **Settings**, enable **Allow from this source** for the browser or file manager you used, then go back. Keep Play Protect enabled.
+3. Tap **Install** or **Update**, then **Open**. If you allowed installs from this source, you can turn that permission off again under **Settings → Apps → Special app access → Install unknown apps**. Menu names vary by device.
+
+**Updating from 0.2.0?** Install over the official APK to keep your reminders. If Android reports a signature conflict, check whether the old app was a development build. Uninstalling deletes the local list and photos.
+
+<details>
+<summary>Verify the APK before installing</summary>
+
+The SHA-256 of <code>PinMinder-0.2.1.apk</code> is
+
+```text
+c01dcee4b2d7cababcb48a790f43a932f87dcaa230ec0b987de4048167a175aa
+```
+
+Run `sha256sum PinMinder-0.2.1.apk` on Linux, `shasum -a 256 PinMinder-0.2.1.apk` on macOS or `Get-FileHash .\PinMinder-0.2.1.apk -Algorithm SHA256` in PowerShell. If the result differs, discard the file and download it again from GitHub Releases.
+
+</details>
+
+### Try your first reminder
+
+1. Tap **Add reminder**, enter an item, then choose **Exact pin**. Enter coordinates or tap **Use current location**. Tap **Save reminder**.
+2. Turn on the switch beside **Nearby alerts**. Allow notifications and precise location. For alerts while the app is closed, open **Settings → Apps → PinMinder → Permissions → Location** and choose **Allow all the time**. Return to PinMinder and check that the switch is on.
+3. Leave the 500 m area around your pin and return. Android can delay alerts. Once a reminder fires, it has a 24-hour cooldown.
+
+You can save reminders with alerts off. Camera access is only needed for photos and tag scans. Exact pins work offline. Finding new stores needs an internet connection.
+
+### iPhone and iPad
+
+The APK works only on Android. There’s no public TestFlight or App Store build yet. To install from source on a Mac, follow [Build from source](#build-from-source) and use the iOS command.
 
 ## Why PinMinder?
 
@@ -18,7 +51,7 @@ An errand often has several possible destinations. A reminder for “buy batteri
 
 ## Features
 
-| In the development build | How it works |
+| Feature | How it works |
 | --- | --- |
 | Quick capture | Save a title, reference photo, product URL, and notes for a price, size or SKU. |
 | Retailer, store type or exact pin | Enter a chain name, choose a category, or enter coordinates. A one-time location fix can fill in a pin. |
@@ -59,13 +92,13 @@ flowchart LR
   D -->|Anchor exit| C
 ```
 
-## Getting Started
+## Build from source
 
 ### Prerequisites
 
 Use Node.js 24.3+ in the 24.x line, or Node.js 26+, with npm. Android development requires the Android SDK and a JDK. For iOS, use macOS with Xcode and CocoaPods. SQLCipher and background geofencing require a **native development build**. [Expo local development setup](https://docs.expo.dev/guides/local-app-development/)
 
-### Installation
+### Developer setup
 
 1. Clone the repository and install its locked dependencies.
 
@@ -85,9 +118,9 @@ Use Node.js 24.3+ in the 24.x line, or Node.js 26+, with npm. Android developmen
    npm run ios -- --device
    ```
 
-3. Tap **Add reminder**. Choose **Exact pin** for an offline first try, enter coordinates or tap **Use my current position**, and save the item.
+3. Tap **Add reminder**. Choose **Exact pin** for an offline first try, enter coordinates or tap **Use current location**, and save the item.
 
-4. Tap **Enable nearby alerts** and grant notifications and background location access. Choose **Always** on iOS or **Allow all the time** on Android. On later development sessions, run `npm start` and open the installed app.
+4. Turn on the switch next to **Nearby alerts** and grant notifications and background location access. Choose **Always** on iOS or **Allow all the time** on Android. On later development sessions, run `npm start` and open the installed app.
 
 To use your own Overpass server, set `EXPO_PUBLIC_OVERPASS_URL` to its HTTPS interpreter URL before starting Metro or building the app.
 
@@ -116,7 +149,9 @@ PinMinder/
 ## Roadmap
 
 - [x] **v0.1.0 foundation** — Encrypted SQLite schema, retailer and store-type taxonomy, and automated checks.
-- [ ] **v0.2.0 capture and nearby alerts** — Capture, photos and native geofencing are implemented in the development build. Field verification on physical iOS and Android devices remains open.
+- [x] **v0.2.0 capture and nearby alerts** — Signed Android APK with capture, photos and native geofencing.
+- [x] **v0.2.1 Android interface** — Compact alerts, fixed Add and Save buttons, and earlier monitoring of saved places.
+- [ ] Verify camera capture, OCR and background alerts on physical Android and iOS devices.
 - [ ] **v0.3.0 smarter triggers** — Two-minute in-store dwell within a 50 m area and user-configurable cooldowns.
 - [ ] **v0.4.0 expanded workflows** — Mall grouping and JSON export/import.
 
