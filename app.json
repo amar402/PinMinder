@@ -3,7 +3,7 @@
     "name": "PinMinder",
     "slug": "pinminder",
     "scheme": "pinminder",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "default",
     "platforms": ["ios", "android"],
     "ios": {
@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "io.github.amar402.pinminder",
+      "versionCode": 2,
       "allowBackup": false
     },
     "plugins": [
