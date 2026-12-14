@@ -1,0 +1,102 @@
+import { eq } from 'drizzle-orm';
+import * as Location from 'expo-location';
+import { AndroidImportance, IosAuthorizationStatus, requestPermissionsAsync, setNotificationChannelAsync } from 'expo-notifications';
+import { Platform } from 'react-native';
+import { database } from '../db/database';
+import { activeTargets, cachedPlaces, getRadar, saveLookup } from '../db/reminders';
+import { lookups, radar } from '../db/schema';
+import { buildQuery, CACHE_TTL, fetchPlaces, REQUEST_INTERVAL, searchBoxes } from './overpassClient';
+import { ANCHOR_RADIUS, distance, nearestSites, PASS_BY_RADIUS, sitesFor, type Point } from './places';
+
+export const TASK = 'pinminder-geofences-v1';
+export const ANCHOR = 'anchor';
+export const CHANNEL = 'nearby-reminders';
+
+async function currentPoint(fresh = false): Promise<Point> {
+  const last = fresh ? null : await Location.getLastKnownPositionAsync({ maxAge: 30_000, requiredAccuracy: 250 });
+  const fix = last ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  return { latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+}
+
+export async function getCurrentPin(): Promise<Point> {
+  if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Allow location access or enter the coordinates yourself.');
+  return currentPoint();
+}
+
+export async function setMonitoring(enabled: boolean) {
+  const db = await database();
+  if (enabled) {
+    if (Platform.OS === 'android') await setNotificationChannelAsync(CHANNEL, {
+      name: 'Nearby reminders', importance: AndroidImportance.DEFAULT,
+    });
+    const alerts = await requestPermissionsAsync();
+    if (!alerts.granted && alerts.ios?.status !== IosAuthorizationStatus.PROVISIONAL) {
+      throw new Error('Allow notifications in Settings to enable nearby alerts.');
+    }
+    const foreground = await Location.requestForegroundPermissionsAsync();
+    if (!foreground.granted || foreground.android?.accuracy === 'coarse') throw new Error('Allow precise location in Settings to enable nearby alerts.');
+    const background = await Location.requestBackgroundPermissionsAsync();
+    if (!background.granted) throw new Error('Set location to Always or Allow all the time in Settings to enable nearby alerts.');
+  }
+  db.update(radar).set({ enabled }).where(eq(radar.id, 1)).run();
+  return refreshRadar();
+}
+
+async function reconcile(anchorExited: boolean): Promise<string> {
+  const db = await database();
+  const state = getRadar(db);
+  const targets = activeTargets(db);
+  if (!state.enabled || targets.length === 0) {
+    if (await Location.hasStartedGeofencingAsync(TASK)) await Location.stopGeofencingAsync(TASK);
+    db.update(radar).set({ anchorLat: null, anchorLon: null }).where(eq(radar.id, 1)).run();
+    return state.enabled ? 'Add an active reminder to monitor a place.' : 'Nearby alerts are off.';
+  }
+  if (!(await Location.getBackgroundPermissionsAsync()).granted) throw new Error('Restore background location in Settings to resume nearby alerts.');
+  const here = await currentPoint(anchorExited);
+  if (!getRadar(db).enabled) return 'Nearby alerts are off.';
+  const previous = state.anchorLat !== null && state.anchorLon !== null
+    ? { latitude: state.anchorLat, longitude: state.anchorLon } : null;
+  const anchor = !anchorExited && previous && distance(here, previous) < ANCHOR_RADIUS ? previous : here;
+  const query = buildQuery(anchor, activeTargets(db));
+  const now = Date.now();
+  let notice = '';
+  const coverage = query && db.select().from(lookups).where(eq(lookups.query, query)).get();
+  if (query && (!coverage || coverage.expiresAt <= now)) {
+    if (state.lastAttemptAt !== null && now - state.lastAttemptAt < REQUEST_INTERVAL) {
+      notice = ' Store lookup can refresh in a minute.';
+    } else {
+      db.update(radar).set({ lastAttemptAt: now }).where(eq(radar.id, 1)).run();
+      try {
+        const places = await fetchPlaces(query);
+        saveLookup(db, query, places, now, now + CACHE_TTL);
+      } catch {
+        notice = ' Store lookup unavailable. Using saved places.';
+      }
+    }
+  }
+  // Permission or list changes can arrive while the network request is in flight.
+  if (!getRadar(db).enabled) return 'Nearby alerts are off.';
+  const currentTargets = activeTargets(db);
+  if (!currentTargets.length) return reconcile(false);
+  const places = cachedPlaces(db, Date.now(), searchBoxes(anchor));
+  const sites = nearestSites(here, sitesFor(currentTargets, places).values());
+  const regions: Location.LocationRegion[] = [
+    { ...anchor, identifier: ANCHOR, radius: ANCHOR_RADIUS, notifyOnEnter: false, notifyOnExit: true },
+    ...sites.map(({ latitude, longitude, id }) => ({
+      latitude, longitude, identifier: id, radius: PASS_BY_RADIUS, notifyOnEnter: true, notifyOnExit: false,
+    })),
+  ];
+  await Location.startGeofencingAsync(TASK, regions);
+  db.update(radar).set({ anchorLat: anchor.latitude, anchorLon: anchor.longitude }).where(eq(radar.id, 1)).run();
+  const summary = sites.length === 0 ? 'No matching places found nearby.'
+    : `Watching ${sites.length} ${sites.length === 1 ? 'place' : 'places'}.`;
+  return summary + notice;
+}
+
+// Expo replaces the entire native list. Apply refreshes in order when several edits arrive.
+let queue = Promise.resolve<unknown>(undefined);
+export function refreshRadar(anchorExited = false): Promise<string> {
+  const next = queue.then(() => reconcile(anchorExited));
+  queue = next.catch(() => undefined);
+  return next;
+}

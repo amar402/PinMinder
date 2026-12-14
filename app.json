@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "PinMinder",
+    "slug": "pinminder",
+    "version": "0.1.0",
+    "orientation": "default",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "io.github.amar402.pinminder",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "io.github.amar402.pinminder",
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-dev-client",
+      "expo-font",
+      ["expo-sqlite", { "useSQLCipher": true }],
+      "expo-secure-store",
+      ["expo-image-picker", {
+        "cameraPermission": "Take a reference photo for a reminder.",
+        "photosPermission": false,
+        "microphonePermission": false
+      }],
+      ["expo-location", {
+        "locationWhenInUsePermission": "Use your position to set a pin or find nearby stores.",
+        "locationAlwaysAndWhenInUsePermission": "Alert you when you arrive near a saved pin or matching store, even with PinMinder closed.",
+        "isIosBackgroundLocationEnabled": true,
+        "isAndroidBackgroundLocationEnabled": true,
+        "isAndroidForegroundServiceEnabled": false
+      }],
+      "expo-notifications"
+    ]
+  }
+}

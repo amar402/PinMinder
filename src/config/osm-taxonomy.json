@@ -1,0 +1,12 @@
+{
+  "categories": {
+    "Clothing & Apparel": ["shop=clothes", "shop=department_store", "shop=fashion"],
+    "Toys & Hobbies": ["shop=toys", "shop=games", "shop=department_store"],
+    "Electronics": ["shop=electronics", "shop=computer", "shop=mobile_phone"],
+    "Groceries & Supermarkets": ["shop=supermarket", "shop=convenience"]
+  },
+  "brands": {
+    "Walmart": { "osm_brand": "Walmart", "fallback_category": "Groceries & Supermarkets" },
+    "Best Buy": { "osm_brand": "Best Buy", "fallback_category": "Electronics" }
+  }
+}
