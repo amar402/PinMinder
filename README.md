@@ -1,0 +1,130 @@
+# PinMinder 📍
+
+**Local-first, proximity-based shopping & errand reminders powered by OpenStreetMap.**
+
+Save a photo of a pullover, add your size and target price, and choose **any branch** of a retailer such as Walmart or Best Buy. If the store itself doesn’t matter, choose a category such as clothing or electronics. PinMinder can remind you when you arrive near a match.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Built with Expo](https://img.shields.io/badge/Built%20with-Expo%20%26%20TypeScript-000020.svg)](https://expo.dev)
+[![Map data: OpenStreetMap](https://img.shields.io/badge/Map%20Data-OpenStreetMap-7EBC6F.svg)](https://www.openstreetmap.org/copyright)
+
+## Why PinMinder?
+
+An errand often has several possible destinations. A reminder for “buy batteries” can follow whichever electronics store happens to be on today’s route.
+
+- **Choose the places that count.** Match a whole chain, a store category or a single pin. The community-maintained taxonomy includes OSM tags such as `shop=clothes` and `shop=toys`.
+- **Keep the list on your phone.** Capture items offline and store photos, notes and pins in encrypted SQLite. Store discovery uses public OpenStreetMap data and works without a paid map API key or a PinMinder account.
+- **Give each reminder a cooldown.** A reminder can alert once every 24 hours. Multiple items at the same place share one notification.
+
+## Features
+
+| In the development build | How it works |
+| --- | --- |
+| Quick capture | Save a title, reference photo, product URL, and notes for a price, size or SKU. |
+| Retailer, store type or exact pin | Enter a chain name, choose a category, or enter coordinates. A one-time location fix can fill in a pin. |
+| Nearby alerts | The OS monitors 500 m entry regions. Tap a single-item notification to see the photo and notes. Mark the errand complete or reopen it later. |
+| Dynamic store cache | Leaving a 5 km anchor prompts a lookup in a roughly 10 km-wide search box. PinMinder registers up to 15 matching places alongside the anchor and caches successful lookups for 30 days. |
+| Offline use | Exact pins work offline. While disconnected, retailer and category reminders can use previously cached stores until their entries expire. |
+
+Speed filtering, two-minute in-store dwell, mall grouping and JSON backup are on the [roadmap](#roadmap).
+
+## Tech Stack
+
+| Layer | Implementation |
+| --- | --- |
+| Mobile app | React Native, Expo and TypeScript |
+| Local storage | `expo-sqlite` with SQLCipher, Drizzle ORM and `expo-secure-store` |
+| Native monitoring | `expo-location` and `expo-task-manager` |
+| Local notifications | `expo-notifications` |
+| Store data | OpenStreetMap via Overpass, with an optional self-hosted HTTPS endpoint |
+| Tests | Jest, an in-memory SQLite database and mocked native location events |
+
+```mermaid
+flowchart LR
+  A[Reminder and photo] --> B[(Encrypted SQLite)]
+  B --> C[Match pins and shops]
+  O[Overpass] -->|Nearby shops| B
+  C --> D[Up to 15 places and a 5 km anchor]
+  D -->|Place entry| E[Local notification]
+  D -->|Anchor exit| C
+```
+
+## Getting Started
+
+### Prerequisites
+
+Use Node.js 24.3+ in the 24.x line, or Node.js 26+, with npm. Android development requires the Android SDK and a JDK. For iOS, use macOS with Xcode and CocoaPods. SQLCipher and background geofencing require a **native development build**. [Expo local development setup](https://docs.expo.dev/guides/local-app-development/)
+
+### Installation
+
+1. Clone the repository and install its locked dependencies.
+
+   ```bash
+   git clone https://github.com/amar402/PinMinder.git
+   cd PinMinder
+   npm ci
+   ```
+
+2. Build and run the app for your platform. Each command starts Metro and lets you select a device.
+
+   ```bash
+   npm run android -- --device
+   # Or on macOS
+   npm run ios -- --device
+   ```
+
+3. Tap **Add reminder**. Choose **Exact pin** for an offline first try, enter coordinates or tap **Use my current position**, and save the item.
+
+4. Tap **Enable nearby alerts** and grant notifications and background location access. Choose **Always** on iOS or **Allow all the time** on Android. On later development sessions, run `npm start` and open the installed app.
+
+To use your own Overpass server, set `EXPO_PUBLIC_OVERPASS_URL` to its HTTPS interpreter URL before starting Metro or building the app.
+
+## Project Structure
+
+```text
+PinMinder/
+├── App.tsx                        # Reminder list and item details
+├── src/
+│   ├── components/                # Shared controls and camera capture
+│   ├── config/osm-taxonomy.json   # Retailer and category mappings
+│   ├── db/                        # SQLCipher, Drizzle schema and migrations
+│   ├── engine/
+│   │   ├── places.ts              # Matching, distances and nearest-place ranking
+│   │   ├── geofenceManager.ts     # Anchor refresh and native region registration
+│   │   ├── geofenceTask.ts        # Region events and notification delivery
+│   │   └── overpassClient.ts      # Batched queries and OSM response parsing
+│   └── screens/                   # New-reminder form
+├── tests/
+├── CONTRIBUTING.md
+├── LICENSE
+├── README.md
+└── SECURITY.md
+```
+
+## Roadmap
+
+- [x] **v0.1.0 foundation** — Encrypted SQLite schema, retailer and store-type taxonomy, and automated checks.
+- [ ] **v0.2.0 capture and nearby alerts** — Capture, photos and native geofencing are implemented in the development build. Field verification on physical iOS and Android devices remains open.
+- [ ] **v0.3.0 smarter triggers** — Highway speed gate, two-minute in-store dwell within a 50 m area and user-configurable cooldowns.
+- [ ] **v0.4.0 expanded workflows** — Mall grouping, iOS and Android share-sheet capture, and JSON export/import.
+
+## Contributing
+
+To add regional chains or store types, edit `src/config/osm-taxonomy.json` and include a public example of the OSM tags. For changes to geofencing, describe the route, permissions and expected notification. Use public test coordinates in issues. [Open issues](https://github.com/amar402/PinMinder/issues) · [Contribution and device-testing guide](CONTRIBUTING.md)
+
+Run the same checks as CI before opening a pull request.
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npx expo export --platform ios --platform android
+```
+
+## Privacy & Security
+
+PinMinder stores the shopping list, photos, exact pins and store cache in an encrypted database on the phone. Exact-pin monitoring works without a store-data request. When nearby alerts use a retailer or category, the Overpass operator receives a search area centered on coordinates rounded to 0.01°, the store filters and the network IP address. The OS handles region monitoring and displays generic notification text. [Storage details and vulnerability reporting](SECURITY.md)
+
+## License
+
+PinMinder code is distributed under the MIT License. Store data is © OpenStreetMap contributors and available under the Open Database License. [MIT License](LICENSE) · [OpenStreetMap copyright](https://www.openstreetmap.org/copyright)
