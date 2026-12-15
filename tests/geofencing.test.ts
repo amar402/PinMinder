@@ -392,3 +392,57 @@ test('disabled device location cannot produce a watching status and recovers on 
   expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
   expect(await refreshRadar()).toBe('Watching 1 place.');
 });
+
+describe('entry order', () => {
+  const bestBuy = { osmId: 'node/1', name: 'Best Buy', category: 'shop=electronics', latitude: 0, longitude: 0, brand: null };
+  const watchStore = async (openingHours: string, reminders = 1) => {
+    const ids = Array.from({ length: reminders }, () => addReminder(store.db, { ...draft, targetType: 'BRAND', targetValue: 'Best Buy' }));
+    jest.mocked(fetchPlaces).mockResolvedValueOnce([{ ...bestBuy, openingHours }]);
+    await setMonitoring(true);
+    jest.clearAllMocks();
+    return ids;
+  };
+  const triggered = (ids: string[]) => ids.map(id => store.db.select().from(items).where(eq(items.id, id)).get()!.lastTriggeredAt);
+
+  test('a closed store skips the location fix', async () => {
+    await watchStore('off');
+    await enter('node/1');
+    expect(Location.getLastKnownPositionAsync).not.toHaveBeenCalled();
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  test('a region without an active reminder skips the location fix', async () => {
+    await watchStore('24/7');
+    await enter('node/999');
+    expect(Location.getLastKnownPositionAsync).not.toHaveBeenCalled();
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  test('two reminders at one store produce one notification and two claims', async () => {
+    const ids = await watchStore('24/7', 2);
+    await enter('node/1');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    expect(triggered(ids).every(at => typeof at === 'number')).toBe(true);
+  });
+
+  test('a failed delivery releases every claim', async () => {
+    const ids = await watchStore('24/7', 2);
+    jest.mocked(Notifications.scheduleNotificationAsync).mockRejectedValueOnce(new Error('unavailable'));
+    await expect(enter('node/1')).rejects.toThrow('unavailable');
+    expect(triggered(ids)).toEqual([null, null]);
+  });
+
+  test('switching alerts off during the location fix prevents the alert', async () => {
+    const ids = await watchStore('24/7');
+    let finish!: () => void;
+    jest.mocked(Location.getLastKnownPositionAsync).mockImplementationOnce(() =>
+      new Promise(resolve => { finish = () => resolve({ coords: { latitude: 0, longitude: 0, speed: 1 } } as Location.LocationObject); }));
+    const entry = enter('node/1');
+    await new Promise(resolve => setImmediate(resolve));
+    await setMonitoring(false);
+    finish();
+    await entry;
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+    expect(triggered(ids)).toEqual([null]);
+  });
+});

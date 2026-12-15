@@ -110,9 +110,13 @@ export function saveLookup(db: Database, query: string, places: Place[], now: nu
   });
 }
 
+// A claim can run on its own or inside a caller's transaction, so several claims share one commit.
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type Store = Database | Transaction;
+
 export type AlertClaim = { itemId: string; title: string; claimedAt: number; previousTriggeredAt: number | null };
 
-export function claimAlert(db: Database, id: string, now: number): AlertClaim | undefined {
+export function claimAlert(db: Store, id: string, now: number): AlertClaim | undefined {
   const eligible = or(isNull(items.lastTriggeredAt), lte(items.lastTriggeredAt, sql`${now} - ${items.cooldownHours} * 3600000`));
   // Take the write lock before reading the timestamp that a failed delivery must restore.
   return db.transaction(tx => {
@@ -124,7 +128,7 @@ export function claimAlert(db: Database, id: string, now: number): AlertClaim | 
   }, { behavior: 'immediate' });
 }
 
-export function releaseFailedAlert(db: Database, claim: AlertClaim) {
+export function releaseFailedAlert(db: Store, claim: AlertClaim) {
   db.update(items).set({ lastTriggeredAt: claim.previousTriggeredAt }).where(and(
     eq(items.id, claim.itemId), eq(items.lastTriggeredAt, claim.claimedAt),
   )).run();
