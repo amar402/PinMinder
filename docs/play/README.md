@@ -1,6 +1,6 @@
 # Publish PinMinder on Google Play
 
-PinMinder uses a personal developer account. Version 0.2.3 has Android version code 6 and package `io.github.amar402.pinminder`. Google Play publication is separate from the APKs on GitHub Releases.
+PinMinder uses a personal developer account. Version 0.2.3 has Android version code 6 and package `io.github.amar402.pinminder`. Google Play publication is separate from the APKs on GitHub Releases. [Version 0.2.3 validation record](0.2.3-validation.md)
 
 ## Keep the signing identity
 
