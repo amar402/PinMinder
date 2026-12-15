@@ -1,0 +1,33 @@
+name: Retire obsolete Pages deployment
+on:
+  workflow_dispatch:
+permissions:
+  deployments: write
+jobs:
+  retire:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEPLOYMENT_ID: '8557498078'
+    steps:
+      - name: Validate the obsolete deployment and mark it inactive
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT_ID"
+          gh api "$endpoint" > deployment.json
+          jq -e '.environment == "github-pages" and .sha == "04e3aa639dbd096f3f44b8ec27d3ac0921b3a776" and .ref == "main"' deployment.json
+          state=$(gh api "$endpoint/statuses" --jq '.[0].state')
+          if [[ "$state" == inactive ]]; then
+            echo 'The obsolete Pages deployment is already inactive.'
+            exit 0
+          fi
+          [[ "$state" == failure ]]
+          gh api --method POST "$endpoint/statuses" \
+            -f state=inactive \
+            -f description='Retired Pages attempt. Privacy policy is deployed through Sites; current CI passes.' \
+            -f environment_url=https://pinminder-privacy.builtflamingo5.chatgpt.site/privacy/ \
+            -f "log_url=https://github.com/$GITHUB_REPOSITORY/actions/runs/49465675198" \
+            -F auto_inactive=false
+          test "$(gh api "$endpoint/statuses" --jq '.[0].state')" = inactive
