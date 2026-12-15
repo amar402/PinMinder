@@ -7,7 +7,7 @@
 [![Map Data: OpenStreetMap](https://img.shields.io/badge/Powered%20by-OpenStreetMap-7EBC6F.svg)](https://www.openstreetmap.org)
 [![Privacy: 100% Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-success.svg)](#privacy--security)
 
-[Download the Android APK](https://github.com/amar402/PinMinder/releases/download/v0.2.2/PinMinder-0.2.2.apk) · [Installation steps](#install-on-android) · [How to use on Android](#how-to-use-pinminder-on-android) · [iPhone and iPad](#iphone-and-ipad) · [How to use on iOS](#how-to-use-pinminder-on-ios) · [Before and after](docs/android-0.2.2/README.md)
+[Download the Android APK](https://github.com/amar402/PinMinder/releases/download/v0.2.3/PinMinder-0.2.3.apk) · [Installation steps](#install-on-android) · [How to use on Android](#how-to-use-pinminder-on-android) · [iPhone and iPad](#iphone-and-ipad) · [How to use on iOS](#how-to-use-pinminder-on-ios) · [Before and after](docs/android-0.2.3/README.md)
 
 > **Stop setting 5:00 PM alarms for errands you only run when you're in the neighborhood.**
 
@@ -21,26 +21,26 @@ When you enter a monitored area, **PinMinder** sends a private notification. Tap
 
 ## Install on Android
 
-**[Download PinMinder 0.2.2 APK](https://github.com/amar402/PinMinder/releases/download/v0.2.2/PinMinder-0.2.2.apk)** · [Release notes](https://github.com/amar402/PinMinder/releases/tag/v0.2.2) · [SHA-256 checksum](https://github.com/amar402/PinMinder/releases/download/v0.2.2/PinMinder-0.2.2.apk.sha256)
+**[Download PinMinder 0.2.3 APK](https://github.com/amar402/PinMinder/releases/download/v0.2.3/PinMinder-0.2.3.apk)** · [Release notes](https://github.com/amar402/PinMinder/releases/tag/v0.2.3) · [SHA-256 checksum](https://github.com/amar402/PinMinder/releases/download/v0.2.3/PinMinder-0.2.3.apk.sha256)
 
 Android 7.0 or newer · 69 MiB · ARM64, ARMv7 and x86-64. The APK runs on its own without Expo Go, a computer or a PinMinder account.
 
-1. Open the download link on your Android phone. If you use the release page, choose **PinMinder-0.2.2.apk** under **Assets**.
+1. Open the download link on your Android phone. If you use the release page, choose **PinMinder-0.2.3.apk** under **Assets**.
 2. Open the file from **Downloads**. If Android asks for permission, tap **Settings**, enable **Allow from this source** for the browser or file manager you used, then go back. Keep Play Protect enabled.
 3. Tap **Install** or **Update**, then **Open**. If you allowed installs from this source, you can turn that permission off again under **Settings → Apps → Special app access → Install unknown apps**. Menu names vary by device.
 
-**Updating from 0.2.0 or 0.2.1?** Install over the official APK to keep your reminders. If Android reports a signature conflict, check whether the old app was a development build. Uninstalling deletes the local list and photos.
+**Updating from 0.2.0, 0.2.1 or 0.2.2?** Install over the official APK to keep your reminders. If Android reports a signature conflict, check whether the old app was a development build. Uninstalling deletes the local list and photos.
 
 <details>
 <summary>Verify the APK before installing</summary>
 
-The SHA-256 of <code>PinMinder-0.2.2.apk</code> is
+The SHA-256 of <code>PinMinder-0.2.3.apk</code> is
 
 ```text
-212ba79c1cb1c9846a645480ee80903041b082a2b214519fd19a9ae552de10f3
+9667616fdaabcdad47f2bd08b80e0684d835a68e1f5330bb6aa12512377850ea
 ```
 
-Run `sha256sum PinMinder-0.2.2.apk` on Linux, `shasum -a 256 PinMinder-0.2.2.apk` on macOS or `Get-FileHash .\PinMinder-0.2.2.apk -Algorithm SHA256` in PowerShell. If the result differs, discard the file and download it again from GitHub Releases.
+Run `sha256sum PinMinder-0.2.3.apk` on Linux, `shasum -a 256 PinMinder-0.2.3.apk` on macOS or `Get-FileHash .\PinMinder-0.2.3.apk -Algorithm SHA256` in PowerShell. If the result differs, discard the file and download it again from GitHub Releases.
 
 </details>
 
@@ -48,7 +48,7 @@ Run `sha256sum PinMinder-0.2.2.apk` on Linux, `shasum -a 256 PinMinder-0.2.2.apk
 
 1. Tap **Add reminder**. Type an item, or tap **Scan price tag** and check the suggested title and notes. To save a product from another app, choose **Share → PinMinder**. Add a title if you shared only a link.
 2. Select **Retailer** for a chain, **Store type** for a category or **Exact pin** for one place. For a first test, use **Exact pin → Use current location** at a place you can revisit. Tap **Save reminder**.
-3. Switch on nearby alerts at the top of the list. Allow notifications and precise location. In **Settings → Apps → PinMinder → Permissions → Location**, choose **Allow all the time**. Return to the app and turn the switch on again if needed.
+3. Switch on nearby alerts at the top of the list. Read the location explanation and choose **Continue**, or **Not now** to leave alerts off. Allow notifications and precise location. In **Settings → Apps → PinMinder → Permissions → Location**, choose **Allow all the time**. Return to the app and turn the switch on again if needed.
 4. Check for **Watching 1 place** with a single pin. If location is unavailable, turn on device location and tap the circular refresh arrow. A new retailer or store search needs internet access.
 5. Leave the 500 m pin area, then return. Android can delay the alert. Tap the notification, open the item and choose **Mark complete**. To put it back on the list, go to **Completed**, select it and tap **Reopen reminder**.
 
@@ -64,14 +64,14 @@ There is no public TestFlight or App Store build yet. The APK is for Android onl
 
 1. Open PinMinder and tap **Add reminder**. Enter an item or choose **Scan price tag** and allow camera access. From Safari, you can also use **Share → PinMinder**. Look under **More** if it is hidden. Check the title before saving.
 2. Choose **Retailer**, **Store type** or **Exact pin**. To test without a store search, select **Exact pin → Use current location**, allow location access and tap **Save reminder**.
-3. Turn on nearby alerts and allow notifications. In **Settings → Privacy & Security → Location Services → PinMinder**, turn on **Precise Location** and choose **Always**. If iOS first offers **While Using the App**, grant it and complete the background request when prompted. Return to PinMinder and check the switch and place count.
+3. Turn on nearby alerts, read the location explanation and choose **Continue**, then allow notifications. In **Settings → Privacy & Security → Location Services → PinMinder**, turn on **Precise Location** and choose **Always**. If iOS first offers **While Using the App**, grant it and complete the background request when prompted. Return to PinMinder and check the switch and place count.
 4. Leave the 500 m pin area and return with the app in the background. Keep the app installed and avoid force-quitting it during the test. Tap the alert and choose **Mark complete**. To restore the reminder, open **Completed**, select the item and tap **Reopen reminder**.
 
 On both platforms you can save reminders with alerts off. Exact pins work offline. A reminder can alert once per 24 hours. Camera, scanning and background delivery still need physical-device verification. [How location data is used](#privacy--security)
 
 ## Google Play preparation
 
-Version 0.2.3 adds a Play App Bundle build and an explanation before background-location permission requests. The app is not yet published on Google Play. The latest downloadable GitHub APK above remains 0.2.2 until a new APK release is published.
+Version 0.2.3 adds a Play App Bundle build and an explanation before background-location permission requests. The app is not yet published on Google Play. The signed GitHub APK above includes these changes. The Play bundle is prepared for account setup and key enrolment.
 
 [First-time Play publication and signing-key recovery](docs/play/README.md) · [Privacy policy](https://pinminder-privacy.builtflamingo5.chatgpt.site/privacy/) · [Store-listing draft](docs/play/listing.md)
 
@@ -178,6 +178,7 @@ PinMinder/
 - [x] **v0.2.0 capture and nearby alerts** — Signed Android APK with capture, photos and native geofencing.
 - [x] **v0.2.1 Android interface** — Compact alerts, fixed Add and Save buttons, and earlier monitoring of saved places.
 - [x] **v0.2.2 alert refresh** — Limit foreground location waits to seven seconds and store lookups to eight. Let users retry if location is unavailable.
+- [x] **v0.2.3 Play preparation** — Background-location explanation, public privacy policy, separate upload key and signed App Bundle.
 - [ ] Verify camera capture, OCR and background alerts on physical Android and iOS devices.
 - [ ] **v0.3.0 smarter triggers** — Two-minute in-store dwell within a 50 m area and user-configurable cooldowns.
 - [ ] **v0.4.0 expanded workflows** — Mall grouping and JSON export/import.
