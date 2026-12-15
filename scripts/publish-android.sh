@@ -8,7 +8,7 @@ fi
 repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 version=$(jq -er .expo.version app.json)
 [[ $(basename "$3") == "PinMinder-$version.apk" ]]
-apksigner verify --print-certs "$3" | grep -Fx 'Signer #1 certificate SHA-256 digest: 7befe7a6c13444eeb1119c679a38c6fd0060bfe9145198fca38995730289d5b2'
+apksigner verify --print-certs "$3" | grep -Ex '(Signer #1|V3[.]0 Signer:) certificate SHA-256 digest: 7befe7a6c13444eeb1119c679a38c6fd0060bfe9145198fca38995730289d5b2'
 zipalign -c -P 16 4 "$3"
 unsigned=$(sha256sum "$2" | cut -d' ' -f1)
 signed=$(sha256sum "$3" | cut -d' ' -f1)

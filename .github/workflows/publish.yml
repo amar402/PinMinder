@@ -76,7 +76,7 @@ jobs:
           sha256sum -c "$apk.sha256"
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$tools" verify --verbose --print-certs "$apk" | tee certificate.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 7befe7a6c13444eeb1119c679a38c6fd0060bfe9145198fca38995730289d5b2' certificate.txt
+          grep -Ex '(Signer #1|V3[.]0 Signer:) certificate SHA-256 digest: 7befe7a6c13444eeb1119c679a38c6fd0060bfe9145198fca38995730289d5b2' certificate.txt
           "$(dirname "$tools")/zipalign" -c -P 16 4 "$apk"
       - uses: actions/upload-artifact@v7.0.2
         with:
