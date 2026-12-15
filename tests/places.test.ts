@@ -1,5 +1,5 @@
 import { distance, nearestSites, parsePin, placeMatches, sitesFor, type Place, type Target } from '../src/engine/places';
-import { buildQuery, parsePlaces, searchBoxes } from '../src/engine/overpassClient';
+import { buildQuery, fetchPlaces, parsePlaces, searchBoxes } from '../src/engine/overpassClient';
 
 const here = { latitude: 0, longitude: 0 };
 const store: Place = { ...here, osmId: 'way/42', name: 'Walmart Supercenter', brand: 'Walmart', category: 'shop=supermarket' };
@@ -78,4 +78,24 @@ test('partial Overpass responses cannot become cached empty results', () => {
   expect(() => parsePlaces({ elements: [], remark: 'runtime timeout' })).toThrow();
   expect(() => parsePlaces({})).toThrow();
   expect(parsePlaces({ elements: [] })).toEqual([]);
+});
+
+test('a stalled Overpass request is aborted after eight seconds', async () => {
+  jest.useFakeTimers();
+  const request = jest.spyOn(globalThis, 'fetch').mockImplementationOnce((_, options) =>
+    new Promise((_, reject) => {
+      options?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    }));
+  try {
+    const controller = new AbortController();
+    const result = expect(fetchPlaces('query', controller)).rejects.toThrow('aborted');
+    await jest.advanceTimersByTimeAsync(7999);
+    expect(controller.signal.aborted).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    await result;
+    expect(controller.signal.aborted).toBe(true);
+  } finally {
+    request.mockRestore();
+    jest.useRealTimers();
+  }
 });

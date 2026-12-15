@@ -5,7 +5,7 @@ import * as TaskManager from 'expo-task-manager';
 import { database } from '../src/db/database';
 import { addReminder, getRadar, type Draft } from '../src/db/reminders';
 import { items } from '../src/db/schema';
-import { ANCHOR, refreshRadar, setMonitoring, TASK } from '../src/engine/geofenceManager';
+import { ANCHOR, getCurrentPin, refreshRadar, setMonitoring, TASK } from '../src/engine/geofenceManager';
 import { fetchPlaces } from '../src/engine/overpassClient';
 import '../src/engine/geofenceTask';
 import { testStore } from './storeHarness';
@@ -184,4 +184,18 @@ test('switching off during a stalled location read immediately cancels the refre
   await Promise.resolve();
   expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
   expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
+});
+
+test('pin capture returns to manual entry when the last known position never arrives', async () => {
+  jest.useFakeTimers();
+  try {
+    jest.mocked(Location.getLastKnownPositionAsync).mockReturnValueOnce(new Promise(() => {}));
+    const result = expect(getCurrentPin()).rejects.toThrow(/Enter coordinates/);
+    await jest.advanceTimersByTimeAsync(7000);
+    await result;
+    expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+    await expect(getCurrentPin()).resolves.toMatchObject({ latitude: 0, longitude: 0 });
+  } finally {
+    jest.useRealTimers();
+  }
 });
