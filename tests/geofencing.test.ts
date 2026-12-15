@@ -145,3 +145,43 @@ test('an exact pin is armed before a slow lookup and queued refreshes coalesce',
   await Promise.all([enabling, first]);
   expect(fetchPlaces).toHaveBeenCalledTimes(1);
 });
+
+test('a missing location releases the refresh queue and a late fix cannot overwrite the retry', async () => {
+  jest.useFakeTimers();
+  try {
+    addReminder(store.db, draft);
+    let deliver!: (fix: Location.LocationObject) => void;
+    jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValueOnce(null);
+    jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(new Promise(resolve => { deliver = resolve; }));
+    const waiting = setMonitoring(true);
+    await jest.advanceTimersByTimeAsync(7000);
+    expect(await waiting).toMatch(/tap Refresh/);
+    expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
+    expect(await refreshRadar()).toMatch(/Watching 1 place/);
+    deliver({ coords: { latitude: 20, longitude: 20 } } as Location.LocationObject);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(Location.startGeofencingAsync).toHaveBeenCalledTimes(1);
+    expect(getRadar(store.db)).toMatchObject({ anchorLat: 0, anchorLon: 0 });
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('switching off during a stalled location read immediately cancels the refresh', async () => {
+  addReminder(store.db, draft);
+  let ready!: () => void;
+  const started = new Promise<void>(resolve => { ready = resolve; });
+  let finish!: () => void;
+  jest.mocked(Location.getLastKnownPositionAsync).mockImplementationOnce(() => {
+    ready();
+    return new Promise(resolve => { finish = () => resolve(null); });
+  });
+  const enabling = setMonitoring(true);
+  await started;
+  expect(await setMonitoring(false)).toMatch(/off/);
+  expect(await enabling).toMatch(/off/);
+  finish();
+  await Promise.resolve();
+  expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
+});

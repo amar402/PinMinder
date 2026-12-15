@@ -1,7 +1,8 @@
 name: Android APK
 on:
   push:
-    branches: ['release/android-*']
+    branches: [main]
+    paths: ['app.json']
   workflow_dispatch:
 permissions:
   contents: read

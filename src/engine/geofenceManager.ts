@@ -13,15 +13,35 @@ export const TASK = 'pinminder-geofences-v1';
 export const ANCHOR = 'anchor';
 export const CHANNEL = 'nearby-reminders';
 
-async function currentPoint(fresh = false) {
-  const last = fresh ? null : await Location.getLastKnownPositionAsync({ maxAge: 30_000, requiredAccuracy: 250 });
-  const fix = last ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-  return { speed: fix.coords.speed, latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+// Expo's one-shot native request can outlive the screen. Only use a result
+// while this refresh is active, even if the OS delivers a fix much later.
+async function currentPoint(fresh: boolean, signal?: AbortSignal) {
+  let cancel!: () => void;
+  const cancelled = new Promise<null>(resolve => { cancel = () => resolve(null); });
+  const timeout = setTimeout(cancel, fresh ? 25_000 : 7_000);
+  signal?.addEventListener('abort', cancel);
+  let finished = false;
+  async function locate() {
+    const last = fresh ? null : await Location.getLastKnownPositionAsync({ maxAge: 30_000, requiredAccuracy: 250 });
+    if (finished || signal?.aborted) return null;
+    return last ?? Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+  }
+  try {
+    const fix = await Promise.race([locate(), cancelled]);
+    if (!fix || signal?.aborted) return null;
+    return { speed: fix.coords.speed, latitude: fix.coords.latitude, longitude: fix.coords.longitude };
+  } finally {
+    finished = true;
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', cancel);
+  }
 }
 
 export async function getCurrentPin(): Promise<Point> {
   if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Allow location access or enter the coordinates yourself.');
-  return currentPoint();
+  const pin = await currentPoint(false);
+  if (!pin) throw new Error('Location unavailable. Enter coordinates or try again.');
+  return pin;
 }
 
 let lookup: AbortController | undefined;
@@ -57,8 +77,13 @@ async function reconcile(anchorExited: boolean): Promise<string> {
     return state.enabled ? 'Add an active reminder to monitor a place.' : 'Nearby alerts are off.';
   }
   if (!(await Location.getBackgroundPermissionsAsync()).granted) throw new Error('Restore background location in Settings to resume nearby alerts.');
-  const { speed, ...here } = await currentPoint(anchorExited);
   if (!getRadar(db).enabled) return 'Nearby alerts are off.';
+  const controller = new AbortController();
+  lookup = controller;
+  const point = await currentPoint(anchorExited, controller.signal).finally(() => { lookup = undefined; });
+  if (controller.signal.aborted || !getRadar(db).enabled) return 'Nearby alerts are off.';
+  if (!point) return 'Location unavailable. Check GPS and tap Refresh.';
+  const { speed, ...here } = point;
   const previous = state.anchorLat !== null && state.anchorLon !== null
     ? { latitude: state.anchorLat, longitude: state.anchorLon } : null;
   const anchor = !anchorExited && previous && distance(here, previous) < ANCHOR_RADIUS ? previous : here;

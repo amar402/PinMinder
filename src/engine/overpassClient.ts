@@ -44,7 +44,7 @@ export function buildQuery(point: Point, targets: Target[]): string | null {
     const bounds = box.map(value => value.toFixed(5)).join(',');
     return [...filters].sort().map(filter => 'nwr' + filter + '(' + bounds + ');');
   });
-  return '[out:json][timeout:12];(' + clauses.join('') + ');out center;';
+  return '[out:json][timeout:6];(' + clauses.join('') + ');out center;';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -74,7 +74,7 @@ export function parsePlaces(payload: unknown): Place[] {
 
 export async function fetchPlaces(query: string, controller = new AbortController()): Promise<Place[]> {
   if (new URL(endpoint).protocol !== 'https:') throw new Error('Use an HTTPS Overpass endpoint.');
-  const timeout = setTimeout(() => controller.abort(), 16_000);
+  const timeout = setTimeout(() => controller.abort(), 8_000);
   try {
     const response = await fetch(endpoint, {
       method: 'POST', signal: controller.signal,
