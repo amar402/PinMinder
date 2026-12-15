@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import * as Location from 'expo-location';
 import { AndroidImportance, IosAuthorizationStatus, requestPermissionsAsync, setNotificationChannelAsync } from 'expo-notifications';
 import { Platform } from 'react-native';
+import { confirmNearbyAlerts } from '../components/locationConsent';
 import { database } from '../db/database';
 import { activeTargets, cachedPlaces, getRadar, saveLookup } from '../db/reminders';
 import { lookups, radar } from '../db/schema';
@@ -49,6 +50,7 @@ let lookup: AbortController | undefined;
 export async function setMonitoring(enabled: boolean, onChange?: (value: boolean) => void) {
   const db = await database();
   if (enabled) {
+    if (!(await confirmNearbyAlerts())) return 'Nearby alerts are off.';
     if (Platform.OS === 'android') await setNotificationChannelAsync(CHANNEL, {
       name: 'Nearby reminders', importance: AndroidImportance.DEFAULT,
     });

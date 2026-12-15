@@ -12,4 +12,10 @@ ios/
 *.mobileprovision
 *.p8
 *.p12
+*.jks
+*.kdbx
+*.pepk
+*.aab
+*.idsig
+credentials.json
 *.log

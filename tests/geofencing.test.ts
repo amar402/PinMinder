@@ -1,3 +1,4 @@
+import { confirmNearbyAlerts } from '../src/components/locationConsent';
 import { eq } from 'drizzle-orm';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
@@ -10,6 +11,7 @@ import { fetchPlaces } from '../src/engine/overpassClient';
 import '../src/engine/geofenceTask';
 import { testStore } from './storeHarness';
 
+jest.mock('../src/components/locationConsent', () => ({ confirmNearbyAlerts: jest.fn() }));
 jest.mock('../src/db/database', () => ({ database: jest.fn() }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => jest.requireActual('node:crypto').randomUUID() }));
 jest.mock('expo-location', () => ({
@@ -32,6 +34,7 @@ const draft: Draft = { title: 'Notebook', notes: '', sourceUrl: '', jpeg: null, 
 let store: ReturnType<typeof testStore>;
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(confirmNearbyAlerts).mockResolvedValue(true);
   store = testStore();
   jest.mocked(database).mockResolvedValue(store.db);
   const allowed = { granted: true } as Location.LocationPermissionResponse;
@@ -198,4 +201,16 @@ test('pin capture returns to manual entry when the last known position never arr
   } finally {
     jest.useRealTimers();
   }
+});
+
+
+test('declining the disclosure keeps monitoring off without requesting native permissions', async () => {
+  addReminder(store.db, draft);
+  jest.mocked(confirmNearbyAlerts).mockResolvedValueOnce(false);
+  expect(await setMonitoring(true)).toMatch(/off/);
+  expect(getRadar(store.db).enabled).toBe(false);
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  expect(Location.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
+  expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+  expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
 });

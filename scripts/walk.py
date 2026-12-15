@@ -155,6 +155,9 @@ try:
     tap("Reopen")
     tap("Active")
     tap("Enable nearby alerts")
+    if any("Allow nearby reminders?" in (n.get("text", "") + n.get("content-desc", "")) for n in tree()):
+        snap("09-disclosure")
+        tap("Continue")
     time.sleep(2)
     snap("09-permission")
     for i in range(3):

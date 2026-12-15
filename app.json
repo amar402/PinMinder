@@ -3,7 +3,7 @@
     "name": "PinMinder",
     "slug": "pinminder",
     "scheme": "pinminder",
-    "version": "0.2.2",
+    "version": "0.2.3",
     "orientation": "default",
     "platforms": ["ios", "android"],
     "ios": {
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "io.github.amar402.pinminder",
-      "versionCode": 5,
+      "versionCode": 6,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",

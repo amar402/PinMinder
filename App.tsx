@@ -1,4 +1,5 @@
 import { Pin, Icon, ItemArt } from './src/components/Icons';
+import { PRIVACY_URL } from './src/components/locationConsent';
 import { clearSharedPayloads, getSharedPayloads } from 'expo-sharing';
 import { productFields } from './src/components/product';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -186,6 +187,8 @@ function Home() {
           ListFooterComponentStyle={{ marginTop: 'auto', paddingTop: 20 }}
           ListFooterComponent={<>
             <Text style={styles.fine}>Exact pins work offline. Store alerts share a rounded area and store filters with Overpass.</Text>
+            <Text accessibilityRole="link" onPress={() => void Linking.openURL(PRIVACY_URL).catch(() => Alert.alert('Could not open the privacy policy.'))}
+              style={[styles.fine, { color: color.blue, paddingVertical: 8 }]}>Privacy policy</Text>
             <Text accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright').catch(() => Alert.alert('Could not open OpenStreetMap.'))}
               style={[styles.fine, {paddingVertical: 12}]}>© OpenStreetMap contributors</Text>
           </>}/>
