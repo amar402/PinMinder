@@ -82,14 +82,22 @@ export function saveLookup(db: Database, query: string, places: Place[], now: nu
   });
 }
 
-// An atomic compare-and-set prevents duplicate OS events from claiming the same reminder.
-export function claimAlert(db: Database, id: string, now: number) {
+export type AlertClaim = { itemId: string; title: string; claimedAt: number; previousTriggeredAt: number | null };
+
+export function claimAlert(db: Database, id: string, now: number): AlertClaim | undefined {
   const eligible = or(isNull(items.lastTriggeredAt), lte(items.lastTriggeredAt, sql`${now} - ${items.cooldownHours} * 3600000`));
-  return db.update(items).set({ lastTriggeredAt: now }).where(and(
-    eq(items.id, id), eq(items.status, 'ACTIVE'), eq(items.triggerMode, 'PASS_BY'), eligible,
-  )).returning({ title: items.title }).get();
+  // Take the write lock before reading the timestamp that a failed delivery must restore.
+  return db.transaction(tx => {
+    const previous = tx.select({ title: items.title, previousTriggeredAt: items.lastTriggeredAt })
+      .from(items).where(and(eq(items.id, id), eq(items.status, 'ACTIVE'), eq(items.triggerMode, 'PASS_BY'), eligible)).get();
+    if (!previous) return;
+    tx.update(items).set({ lastTriggeredAt: now }).where(eq(items.id, id)).run();
+    return { ...previous, itemId: id, claimedAt: now };
+  }, { behavior: 'immediate' });
 }
 
-export function releaseFailedAlert(db: Database, id: string, claimedAt: number) {
-  db.update(items).set({ lastTriggeredAt: null }).where(and(eq(items.id, id), eq(items.lastTriggeredAt, claimedAt))).run();
+export function releaseFailedAlert(db: Database, claim: AlertClaim) {
+  db.update(items).set({ lastTriggeredAt: claim.previousTriggeredAt }).where(and(
+    eq(items.id, claim.itemId), eq(items.lastTriggeredAt, claim.claimedAt),
+  )).run();
 }
