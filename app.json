@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "io.github.amar402.pinminder",
-      "versionCode": 4,
+      "versionCode": 5,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",

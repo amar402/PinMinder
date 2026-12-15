@@ -48,8 +48,10 @@ function Home() {
   const [rows, setRows] = useState<Reminder[]>([]);
   const [enabled, setEnabled] = useState(false);
   const [requesting, setRequesting] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [status, setStatus] = useState('');
+  // A pending refresh has no result yet. Keep the label and spinner in sync.
+  const [status, setStatus] = useState<string | null>('Nearby alerts off');
+  const syncing = status === null;
+  const alertLabel = status ?? 'Updating alerts…';
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -87,14 +89,12 @@ function Home() {
 
   const sync = useCallback(async (operation: () => Promise<string> = refreshRadar) => {
     const id = ++revision.current;
-    setSyncing(true);
+    setStatus(null);
     try {
       const result = await operation();
       if (id === revision.current) setStatus(result);
     } catch (reason) {
       if (id === revision.current) setStatus(message(reason));
-    } finally {
-      if (id === revision.current) setSyncing(false);
     }
   }, []);
 
@@ -148,8 +148,8 @@ function Home() {
           ListHeaderComponent={<>
             <View style={home.alert}>
               <Icon name="bell"/>
-              <Text accessibilityLiveRegion="polite" style={[styles.body, { flex: 1, color: color.ink }]}>
-                {syncing ? 'Updating alerts…' : status || 'Nearby alerts off'}
+              <Text key={alertLabel} accessibilityLiveRegion="polite" style={[styles.body, { flex: 1, color: color.ink }]}>
+                {alertLabel}
               </Text>
               {enabled && <Pressable accessibilityRole="button" accessibilityLabel="Refresh" disabled={syncing}
                 onPress={() => void sync()} style={home.refresh}>
