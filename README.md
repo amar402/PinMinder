@@ -7,7 +7,7 @@
 [![Map Data: OpenStreetMap](https://img.shields.io/badge/Powered%20by-OpenStreetMap-7EBC6F.svg)](https://www.openstreetmap.org)
 [![Privacy: 100% Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-success.svg)](#privacy--security)
 
-[Download the Android APK](https://github.com/amar402/PinMinder/releases/download/v0.2.3/PinMinder-0.2.3.apk) · [Installation steps](#install-on-android) · [How to use on Android](#how-to-use-pinminder-on-android) · [iPhone and iPad](#iphone-and-ipad) · [How to use on iOS](#how-to-use-pinminder-on-ios) · [Before and after](docs/android-0.2.3/README.md)
+[Download the Android APK](https://github.com/myeraWorks/PinMinder/releases/download/v0.2.3/PinMinder-0.2.3.apk) · [Installation steps](#install-on-android) · [How to use on Android](#how-to-use-pinminder-on-android) · [iPhone and iPad](#iphone-and-ipad) · [How to use on iOS](#how-to-use-pinminder-on-ios) · [Before and after](docs/android-0.2.3/README.md)
 
 > **Stop setting 5:00 PM alarms for errands you only run when you're in the neighborhood.**
 
@@ -21,7 +21,7 @@ When you enter a monitored area, **PinMinder** sends a private notification. Tap
 
 ## Install on Android
 
-**[Download PinMinder 0.2.3 APK](https://github.com/amar402/PinMinder/releases/download/v0.2.3/PinMinder-0.2.3.apk)** · [Release notes](https://github.com/amar402/PinMinder/releases/tag/v0.2.3) · [SHA-256 checksum](https://github.com/amar402/PinMinder/releases/download/v0.2.3/PinMinder-0.2.3.apk.sha256)
+**[Download PinMinder 0.2.3 APK](https://github.com/myeraWorks/PinMinder/releases/download/v0.2.3/PinMinder-0.2.3.apk)** · [Release notes](https://github.com/myeraWorks/PinMinder/releases/tag/v0.2.3) · [SHA-256 checksum](https://github.com/myeraWorks/PinMinder/releases/download/v0.2.3/PinMinder-0.2.3.apk.sha256)
 
 Android 7.0 or newer · 69 MiB · ARM64, ARMv7 and x86-64. The APK runs on its own without Expo Go, a computer or a PinMinder account.
 
@@ -129,7 +129,7 @@ Use Node.js 24.3+ in the 24.x line, or Node.js 26+, with npm. Android developmen
 1. Clone the repository and install its locked dependencies.
 
    ```bash
-   git clone https://github.com/amar402/PinMinder.git
+   git clone https://github.com/myeraWorks/PinMinder.git
    cd PinMinder
    npm ci
    ```
@@ -187,7 +187,7 @@ PinMinder/
 
 [Run the Android walkthrough or publish a signed release](docs/releases/README.md)
 
-To add regional chains or store types, edit `src/config/osm-taxonomy.json` and include a public example of the OSM tags. For changes to geofencing, describe the route, permissions and expected notification. Use public test coordinates in issues. [Open issues](https://github.com/amar402/PinMinder/issues) · [Contribution and device-testing guide](CONTRIBUTING.md)
+To add regional chains or store types, edit `src/config/osm-taxonomy.json` and include a public example of the OSM tags. For changes to geofencing, describe the route, permissions and expected notification. Use public test coordinates in issues. [Open issues](https://github.com/myeraWorks/PinMinder/issues) · [Contribution and device-testing guide](CONTRIBUTING.md)
 
 Run the same checks as CI before opening a pull request.
 

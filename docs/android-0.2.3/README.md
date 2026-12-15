@@ -28,6 +28,6 @@ The home screen now links to the public privacy policy. On first enabling nearby
 
 Both Android 13 emulators used simulated EDGE bandwidth and latency. The walkthrough created, completed and reopened a reminder, accepted the new explanation, exercised permission prompts, refreshed alerts and checked validation. The upgrade test installed 0.2.3 over 0.2.2 with a saved item and verified its title and retailer. [Saved item after upgrade](upgrade-detail.png)
 
-[Verified signed-release walkthrough](https://github.com/amar402/PinMinder/actions/runs/49467497493)
+[Verified signed-release walkthrough](https://github.com/myeraWorks/PinMinder/actions/runs/49467497493)
 
 The app has not been published on Google Play. Physical camera, OCR and background-arrival tests are still required before store submission.

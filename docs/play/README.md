@@ -4,6 +4,8 @@ PinMinder uses a personal developer account. Version 0.2.3 has Android version c
 
 ## Keep the signing identity
 
+The GitHub owner is `myeraWorks`. The installed app keeps the original Android package and iOS bundle identifier `io.github.amar402.pinminder`. Those identifiers are independent of the GitHub username and preserve the existing app identity.
+
 | Credential | Purpose | Recovery |
 | --- | --- | --- |
 | Original app-signing key, alias `pinminder` | Signs the published GitHub APKs and should be imported into Play App Signing | Restore from your encrypted KeePassXC vault |

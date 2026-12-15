@@ -32,4 +32,4 @@ Both versions still showed “Updating alerts…” after 20 seconds in the emul
 
 The phone and tablet ran Android 13 with the emulator’s EDGE speed and latency settings. Each started with a fresh install. We created, completed and reopened a test reminder, stepped through the permission prompts and supplied simulated location data. The harness granted background permission for the final alert check. These screens show the interface during a slow connection. They do not establish real-world geofence accuracy, battery use, camera quality or notification delivery.
 
-[Original screen run](https://github.com/amar402/PinMinder/actions/runs/49377906487) · [0.2.1 walkthrough](https://github.com/amar402/PinMinder/actions/runs/49380837803) · [Upgrade job](https://github.com/amar402/PinMinder/actions/runs/49379442138/job/151973779021)
+[Original screen run](https://github.com/myeraWorks/PinMinder/actions/runs/49377906487) · [0.2.1 walkthrough](https://github.com/myeraWorks/PinMinder/actions/runs/49380837803) · [Upgrade job](https://github.com/myeraWorks/PinMinder/actions/runs/49379442138/job/151973779021)

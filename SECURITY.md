@@ -8,7 +8,7 @@ The operating system receives the regions it monitors and schedules notification
 
 ## Reporting a vulnerability
 
-Use the private reporting option in the repository's Security tab when available. If you cannot reach a private reporting channel, open a public issue asking the maintainer for private contact details. Share reproduction details, logs and private data only through that private channel. [Repository security](https://github.com/amar402/PinMinder/security)
+Use the private reporting option in the repository's Security tab when available. If you cannot reach a private reporting channel, open a public issue asking the maintainer for private contact details. Share reproduction details, logs and private data only through that private channel. [Repository security](https://github.com/myeraWorks/PinMinder/security)
 
 ## Publisher signing credentials
 
