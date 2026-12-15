@@ -23,6 +23,11 @@ If the notification is missing, check the app’s notification settings. On Andr
 
 If it fails, record the first result before changing settings. Retry with a new reminder. Change only one factor, such as battery saver. Avoid force-stopping the app, which can disable background work.
 
+### Check grouped reminders and edits
+
+- **Same spot.** Start outside the area with two new reminders at identical coordinates. With no other active items, expect **Watching 1 place**. Walk in once and look for one **2 reminders nearby** notification. Tap it to open the active list. Leave and re-enter during both cooldowns. Neither reminder should alert again.
+- **Changed store (source build).** Save a new reminder for one chain, then use **Edit reminder** to switch to a different chain. Wait for monitoring to refresh. An arrival at the original chain should leave the reminder eligible for the new chain. Use separate, mapped stores and record any search errors.
+
 ## 3. Isolate store discovery and capture
 
 - **Retailer or store type** — With internet access, choose one mapped store using its OpenStreetMap brand or shop type. Check the place count. Zero matches, an unavailable lookup and a missing notification are different results. Try an open shop on foot. Record whether a match was found before the walk. A count alone cannot identify the branch.

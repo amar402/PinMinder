@@ -20,7 +20,7 @@ PinMinder uses OpenStreetMap to find nearby stores. Choose a store type, any bra
 
 1. Tap **Add reminder**, enter an item, select a retailer and tap **Save reminder**. Leave nearby alerts off.
 2. Open the item, tap **Send test alert** and allow notifications. Close the item.
-3. Tap **PinMinder test alert** in your notification list. It should reopen that item. This checks notification delivery without using location or starting the 24-hour cooldown.
+3. Tap **PinMinder test alert** in your notification list. It should reopen that item. This checks notification delivery without using location or starting the reminder’s cooldown.
 
 To check an actual arrival, [test a 500 m pin with your screen locked](docs/testing/README.md#2-test-one-arrival-with-the-screen-locked).
 
@@ -72,9 +72,9 @@ Run `sha256sum PinMinder-0.2.4.apk` on Linux, `shasum -a 256 PinMinder-0.2.4.apk
 ### How to use PinMinder on Android
 
 1. Tap **Add reminder**. Type an item, or tap **Scan price tag** and check the suggested title and notes. To save a product from another app, choose **Share → PinMinder**. Add a title if you shared only a link.
-2. Select **Retailer** for a chain, **Store type** for a category or **Exact pin** for one place. For a first walk, choose a public destination over 800 m away. Enter its coordinates under **Exact pin**. Tap **Save reminder**.
+2. In the **0.2.4 APK**, choose **Retailer**, **Store type** or **Exact pin**. In a **current source build**, choose **Store chain**, **Store type** or **One spot**. For a first walk, enter the coordinates of a public destination over 800 m away under **Exact pin** or **One spot → Enter a spot manually**. Tap **Save reminder**.
 3. Switch on nearby alerts at the top of the list. Read the location explanation and choose **Continue**, or **Not now** to leave alerts off. Allow notifications and precise location. In **Settings → Apps → PinMinder → Permissions → Location**, choose **Allow all the time**. Return to the app and turn the switch on again if needed.
-4. Check for **Watching 1 place** with a single pin. If location is unavailable, turn on device location and tap the circular refresh arrow. A new retailer or store search needs internet access.
+4. Check for **Watching 1 place** with a single pin. If location is unavailable, turn on device location and tap **Refresh** (the circular arrow in 0.2.4). A new retailer or store search needs internet access.
 5. Lock your phone and walk into the 500 m pin area. Android can delay the alert. Tap the notification, open the item and choose **Mark complete**. To put it back on the list, go to **Completed**, select it and tap **Reopen reminder**.
 
 ## iPhone and iPad
@@ -88,7 +88,7 @@ There is no public TestFlight or App Store build yet. The APK is for Android onl
 ### How to use PinMinder on iOS
 
 1. Open PinMinder and tap **Add reminder**. Enter an item or choose **Scan price tag** and allow camera access. From Safari, you can also use **Share → PinMinder**. Look under **More** if it is hidden. Check the title before saving.
-2. Choose **Retailer**, **Store type** or **Exact pin**. For a first walk, choose **Exact pin**, enter the coordinates of a public destination over 800 m away and tap **Save reminder**.
+2. Choose **Store chain**, **Store type** or **One spot**. For a first walk, choose **One spot → Enter a spot manually**, enter the coordinates of a public destination over 800 m away and tap **Save reminder**.
 3. Turn on nearby alerts, read the location explanation and choose **Continue**, then allow notifications. In **Settings → Privacy & Security → Location Services → PinMinder**, turn on **Precise Location** and choose **Always**. If iOS first offers **While Using the App**, grant it and complete the background request when prompted. Return to PinMinder and check the switch and place count.
 4. Lock your phone and walk into the 500 m pin area with the app in the background. Keep the app installed and avoid force-quitting it during the test. Tap the alert and choose **Mark complete**. To restore the reminder, open **Completed**, select the item and tap **Reopen reminder**.
 
@@ -120,7 +120,7 @@ Use Node.js 24.3+ in the 24.x line, or Node.js 26+, with npm. Android developmen
    npm run ios -- --device
    ```
 
-3. Tap **Add reminder**. Choose **Exact pin** for an offline first try, enter coordinates or tap **Use current location**, and save the item.
+3. Tap **Add reminder**. Enter an item and choose **One spot**. Tap **Enter a spot manually** to enter coordinates offline or **Use current location** to fill them in. Tap **Save reminder**.
 
 4. Turn on the nearby alerts switch and grant notifications and background location access. Choose **Always** on iOS or **Allow all the time** on Android. On later development sessions, run `npm start` and open the installed app.
 
@@ -141,6 +141,8 @@ To use your own Overpass server, set `EXPO_PUBLIC_OVERPASS_URL` to its HTTPS int
 ## Smarter reminders
 
 **Repeat visits in source builds.** When you create or open a reminder, use **Minimum time between arrival alerts** to choose **1 hour**, **24 hours** (the default) or **7 days**. If you change the interval, the app counts it from the last arrival alert. The next eligible visit after that wait can trigger another alert.
+
+**Several reminders at one place.** A single arrival can produce one notification for all eligible reminders there. Tap a grouped alert to open the active list. Each reminder keeps its own cooldown. In current source builds, a scheduling failure restores the previous alert times.
 
 **Store entries.** Before starting a reminder's cooldown, PinMinder checks cached OSM `opening_hours` against device local time. It understands weekly day lists and ranges, split shifts, overnight intervals, `24/7` and `off`. Missing or unsupported schedules such as public holidays allow the alert. Store data may be stale, and the phone's time zone may differ near a border.
 
