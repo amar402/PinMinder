@@ -1,17 +1,12 @@
-import { Image } from 'react-native';
-
-const icons = {
-  next: require('../assets/next.png'),
-  bell: require('../assets/bell.png'),
-  refresh: require('../assets/refresh.png'),
-};
+import { Image, View } from 'react-native';
+import { useAppTheme } from './theme';
 
 export function Pin() {
-  return <Image accessible={false} source={require('../assets/pin.png')} style={{ width: 28, height: 36 }} />;
-}
-
-export function Icon({ name }: { name: keyof typeof icons }) {
-  return <Image accessible={false} source={icons[name]} style={{ width: 22, height: 22 }} />;
+  const { colors } = useAppTheme();
+  return <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ width: 28, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+    <Image accessible={false} source={require('../assets/pin.png')} style={{ width: 28, height: 36, tintColor: colors.accent }} />
+    <View style={{ position: 'absolute', top: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.canvas }} />
+  </View>;
 }
 
 // Decorative only. Do not infer or change reminder targets.

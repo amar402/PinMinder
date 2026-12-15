@@ -49,7 +49,10 @@ beforeEach(() => {
   jest.mocked(Location.getBackgroundPermissionsAsync).mockResolvedValue(allowed);
   jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValue({ granted: true } as Notifications.NotificationPermissionsStatus);
   jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue({ coords: { latitude: 0, longitude: 0 } } as Location.LocationObject);
-  jest.mocked(Location.hasStartedGeofencingAsync).mockResolvedValue(false);
+  let registered = false;
+  jest.mocked(Location.startGeofencingAsync).mockImplementation(async () => { registered = true; });
+  jest.mocked(Location.stopGeofencingAsync).mockImplementation(async () => { registered = false; });
+  jest.mocked(Location.hasStartedGeofencingAsync).mockImplementation(async () => registered);
 });
 afterEach(() => store.sqlite.close());
 
@@ -76,6 +79,28 @@ test('denied background permission keeps monitoring off and avoids store lookups
   expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
 });
 
+test('an empty cache reports a failed search, the remaining retry wait, and a completed empty search', async () => {
+  const startedAt = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(startedAt);
+  try {
+    addReminder(store.db, { ...draft, targetType: 'BRAND', targetValue: 'Best Buy' });
+    jest.mocked(fetchPlaces).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
+    await expect(setMonitoring(true)).resolves.toBe('Store search unavailable. Check your connection and tap Refresh.');
+
+    clock.mockReturnValue(startedAt + 10_501);
+    await expect(refreshRadar()).resolves.toBe('Tap Refresh in 50 seconds to search for stores.');
+    clock.mockReturnValue(startedAt + 59_999);
+    await expect(refreshRadar()).resolves.toBe('Tap Refresh in 1 second to search for stores.');
+    expect(fetchPlaces).toHaveBeenCalledTimes(1);
+
+    clock.mockReturnValue(startedAt + 60_000);
+    await expect(refreshRadar()).resolves.toBe('No matching places found nearby. Try another store or save one spot.');
+    expect(fetchPlaces).toHaveBeenCalledTimes(2);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test('an anchor exit requests a fresh fix and replaces the old anchor', async () => {
   for (let i = 0; i < 16; i++) addReminder(store.db, { ...draft, targetValue: '0,' + i });
   await setMonitoring(true);
@@ -99,7 +124,7 @@ test('lookup failure still arms exact pins and rate-limits retries', async () =>
   addReminder(store.db, { ...draft, targetType: 'BRAND', targetValue: 'Best Buy' });
   jest.mocked(fetchPlaces).mockRejectedValueOnce(new Error('offline'));
   expect(await setMonitoring(true)).toMatch(/Using saved places/);
-  expect(await refreshRadar()).toMatch(/in a minute/);
+  expect(await refreshRadar()).toMatch(/^Watching 1 place\. Tap Refresh in \d+ seconds? to search for stores\.$/);
   expect(fetchPlaces).toHaveBeenCalledTimes(1);
   expect(Location.startGeofencingAsync).toHaveBeenLastCalledWith(TASK, expect.arrayContaining([expect.objectContaining({ identifier: 'pin/0,0' })]));
 });
@@ -275,6 +300,13 @@ test('declining the disclosure keeps monitoring off without requesting native pe
   expect(Location.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
   expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
   expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
+});
+
+test('a registration request alone cannot produce a watching status', async () => {
+  addReminder(store.db, draft);
+  jest.mocked(Location.hasStartedGeofencingAsync).mockResolvedValueOnce(false);
+  await expect(setMonitoring(true)).resolves.toMatch(/Monitoring has not started/);
+  await expect(refreshRadar()).resolves.toBe('Watching 1 place.');
 });
 
 test('15 distinct saved pins skip all location fixes, store requests and the exit anchor', async () => {

@@ -1,99 +1,50 @@
-import { Pin, Icon, ItemArt } from './src/components/Icons';
-import { PRIVACY_URL } from './src/components/locationConsent';
-import { clearSharedPayloads, getSharedPayloads } from 'expo-sharing';
-import { productFields } from './src/components/product';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Switch, Alert, AppState, Image, Linking, Modal, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, FlatList, Linking, Modal, Platform, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
+import { clearSharedPayloads, getSharedPayloads } from 'expo-sharing';
 import * as Notifications from 'expo-notifications';
-import { eq } from 'drizzle-orm';
-import type { CooldownHours } from './src/config/cooldowns';
-import { Button, CooldownPicker, color, styles } from './src/components/controls';
+import { and, eq } from 'drizzle-orm';
+import { Pin } from './src/components/Icons';
+import { Button } from './src/components/controls';
+import { Feedback, type FeedbackMessage } from './src/components/Feedback';
+import { PRIVACY_URL } from './src/components/locationConsent';
+import { MonitoringCard } from './src/components/MonitoringCard';
+import { productFields } from './src/components/product';
+import { ReminderCard } from './src/components/ReminderCard';
+import { useAppTheme, useReducedMotion } from './src/components/theme';
 import { database, type Database } from './src/db/database';
-import { addReminder, getRadar, listReminders, setReminderCooldown, type Reminder } from './src/db/reminders';
-import { items, photos } from './src/db/schema';
-import { AlertSettingsError, sendTestAlert } from './src/engine/alerts';
+import { addReminder, getRadar, listReminders, reminderPhoto, setReminderCooldown, updateReminder, type Draft, type Reminder } from './src/db/reminders';
+import { items } from './src/db/schema';
+import { AlertSettingsError } from './src/engine/alerts';
 import { refreshRadar, setMonitoring } from './src/engine/geofenceManager';
 import { CaptureScreen } from './src/screens/CaptureScreen';
+import { ReminderDetail } from './src/screens/ReminderDetail';
 
 const message = (reason: unknown) => reason instanceof Error ? reason.message : 'Please try again.';
-const targetLabel = (item: Reminder) => item.targetType === 'EXACT_PIN' ? 'Pin · ' + item.targetValue : item.targetValue;
-
-function openSettings() {
-  void Linking.openSettings().catch(() => Alert.alert('Open PinMinder in your device settings.'));
-}
-
-function TestAlert({ itemId }: { itemId: string }) {
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState('');
-  const [settings, setSettings] = useState(false);
-  async function test() {
-    setBusy(true);
-    setResult('');
-    setSettings(false);
-    try {
-      await sendTestAlert(itemId);
-      setResult('Check your notifications. This test skips location and leaves your next alert available.');
-    } catch (reason) {
-      setSettings(reason instanceof AlertSettingsError);
-      setResult(message(reason));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return <>
-    <Button label={busy ? 'Sending…' : 'Send test alert'} secondary disabled={busy} onPress={() => void test()} />
-    {!!result && <Text accessibilityLiveRegion="polite" style={styles.body}>{result}</Text>}
-    {settings && <Button secondary label="Open settings" onPress={openSettings} />}
-  </>;
-}
-
-function Detail({ db, item, close, changed, onCooldownChange }: {
-  db: Database; item: Reminder; close: () => void; changed: () => void;
-  onCooldownChange: (hours: CooldownHours) => void;
-}) {
-  const photo = item.photoId ? db.select({ jpeg: photos.jpeg }).from(photos).where(eq(photos.itemId, item.id)).get()?.jpeg : null;
-  const apply = (mutation: () => void) => {
-    try { mutation(); changed(); close(); }
-    catch (reason) { Alert.alert('Could not update reminder', message(reason)); }
-  };
-  return <SafeAreaView style={styles.page}><ScrollView contentContainerStyle={styles.content}>
-    <View style={styles.spread}><Text accessibilityRole="header" style={[styles.subheading, { flex: 1 }]}>{item.title}</Text><Button label="Close" secondary onPress={close} /></View>
-    <Text style={styles.body}>{targetLabel(item)}</Text>
-    {photo && <Image accessibilityLabel="Saved reference photo" source={{ uri: 'data:image/jpeg;base64,' + photo }} style={styles.photo} resizeMode="contain" />}
-    {!!item.notes && <Text selectable style={styles.body}>{item.notes}</Text>}
-    {item.sourceUrl && <Button secondary label="Open reference link" onPress={() => {
-      void Linking.openURL(item.sourceUrl!).catch(() => Alert.alert('Could not open the reference link.'));
-    }} />}
-    <CooldownPicker hours={item.cooldownHours} onChange={onCooldownChange} />
-    <Button label={item.status === 'COMPLETED' ? 'Reopen reminder' : 'Mark complete'} onPress={() => apply(() => {
-      db.update(items).set({ status: item.status === 'COMPLETED' ? 'ACTIVE' : 'COMPLETED' }).where(eq(items.id, item.id)).run();
-    })} />
-    {item.status === 'ACTIVE' && <TestAlert key={item.id} itemId={item.id} />}
-    <Button secondary label="Delete reminder" onPress={() => Alert.alert('Delete this reminder?', item.title, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => apply(() => db.delete(items).where(eq(items.id, item.id)).run()) },
-    ])} />
-  </ScrollView></SafeAreaView>;
+function newDraft(text = ''): Draft {
+  const fields = productFields(text);
+  return { title: fields.title, notes: fields.notes, sourceUrl: fields.url, targetType: 'BRAND', targetValue: '', jpeg: null };
 }
 
 function Home() {
+  const { styles, colors, isDark } = useAppTheme();
+  const reducedMotion = useReducedMotion();
+  const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
+  const [privacy, setPrivacy] = useState(false);
   const [db, setDb] = useState<Database | null>(null);
   const [rows, setRows] = useState<Reminder[]>([]);
   const [enabled, setEnabled] = useState(false);
   const [requesting, setRequesting] = useState(false);
   // A pending refresh has no result yet. Keep the label and spinner in sync.
-  const [status, setStatus] = useState<string | null>('Nearby alerts off');
+  const [status, setStatus] = useState<string | null>('Off. Turn on alerts to get a reminder when you arrive.');
   const [showSettings, setShowSettings] = useState(false);
-  const syncing = status === null;
-  const alertLabel = status ?? 'Updating alerts…';
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [capture, setCapture] = useState<ReturnType<typeof productFields> | null>(null);
+  const [selected, setSelected] = useState<{ itemId: string; targetId?: string } | null>(null);
+  const [capture, setCapture] = useState<{ initial: Draft; item?: Reminder } | null>(null);
   useEffect(() => {
     if (!db || capture) return;
     function receive() {
@@ -105,7 +56,7 @@ function Home() {
       clearSharedPayloads();
       if (text) {
         setSelected(null);
-        setCapture(productFields(text));
+        setCapture({ initial: newDraft(text) });
       }
     }
     receive();
@@ -121,7 +72,7 @@ function Home() {
     const itemId = response.notification.request.content.data?.itemId;
     setCapture(null);
     setCompleted(false);
-    setSelected(typeof itemId === 'string' ? itemId : null);
+    setSelected(typeof itemId === 'string' ? { itemId } : null);
     Notifications.clearLastNotificationResponse();
   }, []);
 
@@ -165,10 +116,10 @@ function Home() {
     return () => sub.remove();
   }, [openNotification]);
 
-  function changed() {
+  function changed(refreshPlaces = true) {
     if (!db) return;
     setRows(listReminders(db));
-    if (getRadar(db).enabled) void sync();
+    if (refreshPlaces && getRadar(db).enabled) void sync();
   }
   async function toggle() {
     if (!db || requesting) return;
@@ -176,100 +127,120 @@ function Home() {
     try { await sync(() => setMonitoring(!enabled, value => { setEnabled(value); setRequesting(false); })); }
     finally { setEnabled(getRadar(db).enabled); setRequesting(false); }
   }
+  function toggleItem(item: Reminder) {
+    if (!db) return;
+    const status = item.status === 'COMPLETED' ? 'ACTIVE' : 'COMPLETED';
+    try {
+      const updated = db.update(items).set({ status }).where(and(eq(items.id, item.id), eq(items.status, item.status)))
+        .returning({ id: items.id }).get();
+      changed();
+      setSelected(null);
+      if (updated) setFeedback({
+        text: status === 'COMPLETED' ? 'Reminder completed.' : 'Reminder reopened.',
+        undo: () => {
+          try {
+            db.update(items).set({ status: item.status }).where(and(eq(items.id, item.id), eq(items.status, status))).run();
+            changed();
+            setFeedback(null);
+          } catch (reason) { Alert.alert('Could not undo change', message(reason)); }
+        },
+      });
+    } catch (reason) { Alert.alert('Could not update reminder', message(reason)); }
+  }
+  function save(draft: Draft) {
+    if (!db || !capture) return;
+    let refreshPlaces = true;
+    if (capture.item) {
+      const targetChanged = updateReminder(db, capture.item, draft);
+      refreshPlaces = targetChanged && capture.item.status === 'ACTIVE';
+    } else {
+      addReminder(db, draft);
+      setCompleted(false);
+    }
+    changed(refreshPlaces);
+    setSelected(null);
+    setCapture(null);
+    setFeedback({ text: capture.item ? 'Changes saved.' : 'Reminder saved.' });
+  }
+  function edit(item: Reminder) {
+    if (!db) return;
+    try {
+      setCapture({ item, initial: {
+        title: item.title, notes: item.notes, sourceUrl: item.sourceUrl ?? '', targetType: item.targetType,
+        targetValue: item.targetValue, jpeg: item.photoId ? reminderPhoto(db, item.id) : null,
+      } });
+    } catch (reason) { Alert.alert('Could not open reminder', message(reason)); }
+  }
   const visible = rows.filter(item => (item.status === 'COMPLETED') === completed);
-  const detail = rows.find(item => item.id === selected);
+  const detail = rows.find(item => item.id === selected?.itemId && (!selected.targetId || item.targetId === selected.targetId));
+  const activeCount = new Set(rows.filter(item => item.status !== 'COMPLETED').map(item => item.id)).size;
+  const completedCount = new Set(rows.filter(item => item.status === 'COMPLETED').map(item => item.id)).size;
+  const brand = <View style={[styles.row, { paddingVertical: 8 }]}>
+    <Pin /><Text accessibilityRole="header" style={[styles.heading, { fontSize: 25 }]}>PinMinder</Text>
+  </View>;
+  const closeSheet = () => { if (capture) setCapture(null); else setSelected(null); };
   return <SafeAreaView style={styles.page}>
-    <StatusBar barStyle="dark-content" />
-    <View style={home.frame}>
-      <View style={styles.row}><Pin/><Text accessibilityRole="header" style={styles.heading}>PinMinder</Text></View>
-      {!db ? <View style={styles.card}>
-        {loadError ? <><Text accessibilityRole="alert" style={styles.error}>{loadError}</Text><Button label="Try again" onPress={() => { setLoadError(''); setAttempt(n => n + 1); }} /></> : <ActivityIndicator accessibilityLabel="Opening reminders" color={color.blue} />}
-      </View> : <>
-        <FlatList data={visible} keyExtractor={item => item.id} initialNumToRender={8}
-          contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}
-          ListHeaderComponent={<>
-            <View style={home.alert}>
-              <Icon name="bell"/>
-              <Text key={alertLabel} accessibilityLiveRegion="polite" style={[styles.body, { flex: 1, color: color.ink }]}>
-                {alertLabel}
-              </Text>
-              {enabled && <Pressable accessibilityRole="button" accessibilityLabel="Refresh" disabled={syncing}
-                onPress={() => void sync()} style={home.refresh}>
-                {syncing ? <ActivityIndicator color={color.blue}/> : <Icon name="refresh"/>}
-              </Pressable>}
-              <Switch accessibilityLabel={enabled ? 'Turn off alerts' : 'Enable nearby alerts'} value={enabled}
-                trackColor={{true: color.blue, false: '#77867E'}} thumbColor={color.white}
-                disabled={requesting} onValueChange={() => void toggle()}/>
+    <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+    <View style={styles.frame}>
+      {!db ? <>{brand}<View style={styles.card}>
+        {loadError ? <><Text accessibilityRole="alert" style={styles.error}>{loadError}</Text><Button label="Try again"
+          onPress={() => { setLoadError(''); setAttempt(n => n + 1); }} /></> :
+          <ActivityIndicator accessibilityLabel="Opening reminders" color={colors.accent} />}
+      </View></> : <>
+        <FlatList data={visible} keyExtractor={item => item.targetId} initialNumToRender={8} windowSize={5}
+          contentContainerStyle={{ paddingBottom: 8 }} keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={<View style={{ gap: 8, paddingBottom: 12 }}>
+            {brand}
+            <MonitoringCard enabled={enabled} requesting={requesting} status={status} settings={showSettings}
+              onToggle={() => void toggle()} onRefresh={() => void sync()} />
+            <View style={styles.row}>{['Active', 'Completed'].map((label, index) => {
+              const activeTab = completed === Boolean(index);
+              const count = index ? completedCount : activeCount;
+              return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: activeTab }}
+                accessibilityValue={{ text: count + (count === 1 ? ' reminder' : ' reminders') }} onPress={() => setCompleted(Boolean(index))}
+                style={({ pressed }) => [styles.button, { backgroundColor: activeTab ? colors.text : 'transparent', opacity: pressed ? 0.7 : 1 }]}>
+                <Text style={[styles.buttonText, { color: activeTab ? colors.canvas : colors.muted }]}>{label} · {count}</Text>
+              </Pressable>;
+            })}</View>
+          </View>}
+          ListEmptyComponent={<View style={styles.card}>
+            <Text accessibilityRole="header" style={styles.subheading}>{completed ? 'No completed reminders' : 'Remember it when you’re there'}</Text>
+            <Text style={styles.body}>{completed ? 'Complete an active reminder to find it here. You can reopen it anytime.' :
+              'Add what you need and choose the store or spot where you want a reminder.'}</Text>
+          </View>}
+          renderItem={({ item }) => <ReminderCard db={db} item={item} onOpen={chosen => setSelected({ itemId: chosen.id, targetId: chosen.targetId })} onToggle={toggleItem} />}
+          ListFooterComponent={<View style={{ paddingVertical: 8 }}>
+            <View style={styles.row}><Button quiet label="Location & privacy" expanded={privacy} onPress={() => setPrivacy(!privacy)} />
+              <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')
+                .catch(() => Alert.alert('Could not open OpenStreetMap.'))} style={{ minHeight: 48, justifyContent: 'center' }}>
+                <Text style={styles.fine}>© OpenStreetMap contributors</Text>
+              </Pressable>
             </View>
-            {showSettings && <Button label="Open settings" secondary onPress={openSettings} />}
-            <View style={home.tabs}>
-              {['Active', 'Completed'].map((label, i) => {
-                const selectedTab = completed === Boolean(i);
-                return <Pressable key={label} accessibilityRole="tab" accessibilityState={{selected: selectedTab}}
-                  style={[home.tab, selectedTab && {borderBottomColor: color.blue}]} onPress={() => setCompleted(Boolean(i))}>
-                  <Text style={[styles.body, selectedTab && {color: color.blue, fontFamily: 'DMBold'}]}>{label}</Text>
-                </Pressable>;
-              })}
-            </View>
-          </>}
-          ListEmptyComponent={<Text style={[styles.body, {paddingVertical: 28}]}>
-            {completed ? 'No completed reminders.' : 'Add what you need and choose where to be reminded.'}
-          </Text>}
-          renderItem={({item}) => <Pressable accessibilityRole="button" accessibilityLabel={item.title + ', ' + targetLabel(item)}
-            onPress={() => setSelected(item.id)} style={({pressed}) => [home.item, pressed && {backgroundColor: color.tint}]}>
-            <ItemArt title={item.title} target={item.targetValue}/>
-            <View style={{flex: 1, gap: 3}}>
-              <Text style={home.title} numberOfLines={3}>{item.title}</Text>
-              {item.targetType === 'EXACT_PIN' && !!item.notes && <Text style={styles.body} numberOfLines={2}>{item.notes}</Text>}
-              <Text style={styles.body} numberOfLines={3}>{item.targetType === 'EXACT_PIN'
-                ? item.targetValue.replace(/,\s*/, ', ') : [item.targetValue, item.notes].filter(Boolean).join(' · ')}</Text>
-            </View>
-            <Icon name="next"/>
-          </Pressable>}
-          ListFooterComponentStyle={{ marginTop: 'auto', paddingTop: 20 }}
-          ListFooterComponent={<>
-            <Text style={styles.fine}>Exact pins work offline. Store alerts share a rounded area and store filters with Overpass.</Text>
-            <Text accessibilityRole="link" onPress={() => void Linking.openURL(PRIVACY_URL).catch(() => Alert.alert('Could not open the privacy policy.'))}
-              style={[styles.fine, { color: color.blue, paddingVertical: 8 }]}>Privacy policy</Text>
-            <Text accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright').catch(() => Alert.alert('Could not open OpenStreetMap.'))}
-              style={[styles.fine, {paddingVertical: 12}]}>© OpenStreetMap contributors</Text>
-          </>}/>
-        <Pressable accessibilityRole="button" accessibilityLabel="Add reminder" onPress={() => setCapture(productFields(''))}
-          style={({pressed}) => [styles.button, {minHeight: 54, opacity: pressed ? 0.8 : 1}]}>
-          <Text style={[home.title, {color: color.white}]}>＋ Add reminder</Text>
-        </Pressable>
+            {privacy && <View style={styles.card}>
+              <Text style={styles.body}>Exact spots work offline. Store searches share a rounded area and store filters with Overpass. Your reminders and photos stay on this device.</Text>
+              <Button quiet label="Privacy policy" onPress={() => void Linking.openURL(PRIVACY_URL).catch(() => Alert.alert('Could not open the privacy policy.'))} />
+            </View>}
+          </View>} />
+        <View style={{ gap: 8, paddingVertical: 8 }}>
+          {feedback && <Feedback message={feedback} reducedMotion={reducedMotion} dismiss={() => setFeedback(null)} />}
+          <Button label="Add reminder" onPress={() => { setFeedback(null); setCapture({ initial: newDraft() }); }} />
+        </View>
       </>}
     </View>
-    {db && capture && <Modal visible animationType="slide" onRequestClose={() => setCapture(null)}>
-      <CaptureScreen initial={capture} onClose={() => setCapture(null)} onSave={draft => {
-        addReminder(db, draft); changed(); setCompleted(false); setCapture(null);
-      }} />
-    </Modal>}
-    {db && detail && !capture && <Modal visible animationType="slide" onRequestClose={() => setSelected(null)}>
-      <Detail db={db} item={detail} changed={changed} close={() => setSelected(null)} onCooldownChange={hours => {
-        try {
-          setReminderCooldown(db, detail.id, hours);
-          setRows(listReminders(db));
-        } catch (reason) {
-          Alert.alert('Could not update reminder', message(reason));
-        }
-      }} />
+    {db && (capture || detail) && <Modal visible presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={closeSheet}>
+      {capture ? <CaptureScreen key={capture.item?.id ?? 'new'} initial={capture.initial} existingCooldownHours={capture.item?.cooldownHours} editing={!!capture.item} onClose={closeSheet} onSave={save} /> :
+        detail && <ReminderDetail db={db} item={detail} close={closeSheet} edit={() => edit(detail)}
+          onCooldownChange={hours => {
+            try { setReminderCooldown(db, detail.id, hours); changed(false); }
+            catch (reason) { Alert.alert('Could not update alert interval', message(reason)); }
+          }} toggle={() => toggleItem(detail)} deleted={() => { changed(); setSelected(null); setFeedback({ text: 'Reminder deleted.' }); }} />}
     </Modal>}
   </SafeAreaView>;
 }
 
 export default function App() {
   const [loaded, error] = useFonts({ DMRegular: DMSans_400Regular, DMBold: DMSans_700Bold });
-  if (!loaded && !error) return <ActivityIndicator accessibilityLabel="Opening PinMinder" />;
+  const { colors } = useAppTheme();
+  if (!loaded && !error) return <ActivityIndicator accessibilityLabel="Opening PinMinder" color={colors.accent} />;
   return <SafeAreaProvider><Home /></SafeAreaProvider>;
 }
-
-const home = StyleSheet.create({
-  frame: { flex: 1, alignSelf: 'center', width: '100%', maxWidth: 720, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 12, gap: 6 },
-  alert: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 62, paddingVertical: 6, borderBottomWidth: 1, borderColor: color.line },
-  refresh: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center' },
-  tabs: { flexDirection: 'row', gap: 16, borderBottomWidth: 1, borderColor: color.line },
-  tab: { paddingHorizontal: 7, paddingVertical: 14, flexShrink: 1, borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  item: { flexDirection: 'row', alignItems: 'center', paddingVertical: 19, gap: 12, borderBottomWidth: 1, borderColor: color.line },
-  title: { fontFamily: 'DMBold', color: color.ink, fontSize: 18, lineHeight: 24 },
-});

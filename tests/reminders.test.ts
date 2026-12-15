@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { activeTargets, addReminder, cachedPlaces, claimAlert, listReminders, releaseFailedAlert, saveLookup, setReminderCooldown, type Draft } from '../src/db/reminders';
+import { activeTargets, addReminder, cachedPlaces, claimAlert, listReminders, releaseFailedAlert, reminderPhoto, saveLookup, setReminderCooldown, updateReminder, type Draft } from '../src/db/reminders';
 import { items } from '../src/db/schema';
 import { testStore } from './storeHarness';
 
@@ -16,6 +16,21 @@ test('persists notes, normalized pin and photo, with cascading deletion', () => 
   for (const table of ['items', 'item_targets', 'item_photos']) {
     expect(store.sqlite.prepare('SELECT count(*) AS n FROM ' + table).get()).toEqual({ n: 0 });
   }
+});
+
+test('edits reuse the item and preserve alert history, completion and creation time', () => {
+  const id = addReminder(store.db, draft);
+  store.db.update(items).set({ status: 'COMPLETED', lastTriggeredAt: 123, cooldownHours: 168 }).where(eq(items.id, id)).run();
+  const original = store.db.select().from(items).where(eq(items.id, id)).get()!;
+  const reminder = listReminders(store.db)[0]!;
+  updateReminder(store.db, reminder, { ...draft, targetValue: '3,4', title: 'Jacket', jpeg: 'new-photo' });
+  expect(store.db.select().from(items).where(eq(items.id, id)).get()).toEqual({ ...original, title: 'Jacket' });
+  expect(listReminders(store.db)[0]).toMatchObject({ id, targetId: reminder.targetId, targetValue: '3,4' });
+  expect(reminderPhoto(store.db, id)).toBe('new-photo');
+  expect(() => updateReminder(store.db, reminder, { ...draft, targetValue: 'bad', jpeg: null })).toThrow();
+  expect(reminderPhoto(store.db, id)).toBe('new-photo');
+  updateReminder(store.db, reminder, { ...draft, jpeg: null });
+  expect(reminderPhoto(store.db, id)).toBeNull();
 });
 
 test('invalid drafts never leave partial rows', () => {

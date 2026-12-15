@@ -5,6 +5,7 @@
     "scheme": "pinminder",
     "version": "0.2.4",
     "orientation": "default",
+    "userInterfaceStyle": "automatic",
     "platforms": ["ios", "android"],
     "ios": {
       "bundleIdentifier": "io.github.amar402.pinminder",

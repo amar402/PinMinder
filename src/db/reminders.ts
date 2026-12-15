@@ -8,7 +8,7 @@ import { cachedPois, items, itemTargets, lookups, photos, radar } from './schema
 
 export type Draft = { title: string; notes: string; sourceUrl: string; targetType: TargetType; targetValue: string; jpeg: string | null; cooldownHours?: CooldownHours };
 
-export function addReminder(db: Database, draft: Draft) {
+function draftValues(draft: Draft) {
   const title = draft.title.trim();
   let targetValue = draft.targetValue.trim();
   const sourceUrl = draft.sourceUrl.trim();
@@ -19,6 +19,7 @@ export function addReminder(db: Database, draft: Draft) {
     if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) throw new Error('Enter a web link that starts with https:// or http://.');
   }
   if (draft.targetType === 'EXACT_PIN') {
+    if (!targetValue) throw new Error('Use current location or enter a spot manually.');
     const pin = parsePin(targetValue);
     if (!pin) throw new Error('Enter a valid latitude and longitude, separated by a comma.');
     targetValue = pin.latitude + ',' + pin.longitude;
@@ -27,13 +28,40 @@ export function addReminder(db: Database, draft: Draft) {
   } else if (!targetValue || targetValue.length > 80 || /[\u0000-\u001f\u007f]/u.test(targetValue)) {
     throw new Error('Enter a retailer name of 1–80 characters.');
   }
+  return { item: { title, notes: draft.notes.trim(), sourceUrl: sourceUrl || null, cooldownHours: draft.cooldownHours }, target: { targetType: draft.targetType, targetValue } };
+}
+
+export function addReminder(db: Database, draft: Draft) {
+  const { item, target } = draftValues(draft);
   const id = randomUUID();
   db.transaction(tx => {
-    tx.insert(items).values({ id, title, notes: draft.notes.trim(), sourceUrl: sourceUrl || null, cooldownHours: draft.cooldownHours, createdAt: Date.now() }).run();
-    tx.insert(itemTargets).values({ id: randomUUID(), itemId: id, targetType: draft.targetType, targetValue }).run();
+    tx.insert(items).values({ id, ...item, createdAt: Date.now() }).run();
+    tx.insert(itemTargets).values({ id: randomUUID(), itemId: id, ...target }).run();
     if (draft.jpeg) tx.insert(photos).values({ itemId: id, jpeg: draft.jpeg }).run();
   });
   return id;
+}
+
+export function updateReminder(db: Database, reminder: Reminder, draft: Draft) {
+  const { item, target } = draftValues(draft);
+  db.transaction(tx => {
+    const updated = tx.update(itemTargets).set(target).where(and(
+      eq(itemTargets.itemId, reminder.id), eq(itemTargets.id, reminder.targetId),
+    )).returning({ id: itemTargets.id }).get();
+    if (!updated) throw new Error('This reminder is no longer available.');
+    tx.update(items).set(item).where(eq(items.id, reminder.id)).run();
+    if (draft.jpeg) {
+      tx.insert(photos).values({ itemId: reminder.id, jpeg: draft.jpeg })
+        .onConflictDoUpdate({ target: photos.itemId, set: { jpeg: draft.jpeg } }).run();
+    } else {
+      tx.delete(photos).where(eq(photos.itemId, reminder.id)).run();
+    }
+  });
+  return reminder.targetType !== target.targetType || reminder.targetValue !== target.targetValue;
+}
+
+export function reminderPhoto(db: Database, itemId: string) {
+  return db.select({ jpeg: photos.jpeg }).from(photos).where(eq(photos.itemId, itemId)).get()?.jpeg ?? null;
 }
 
 export function setReminderCooldown(db: Database, id: string, cooldownHours: CooldownHours) {
@@ -43,7 +71,7 @@ export function setReminderCooldown(db: Database, id: string, cooldownHours: Coo
 export function listReminders(db: Database) {
   return db.select({
     id: items.id, title: items.title, notes: items.notes, sourceUrl: items.sourceUrl, status: items.status,
-    cooldownHours: items.cooldownHours, targetType: itemTargets.targetType, targetValue: itemTargets.targetValue, photoId: photos.itemId,
+    cooldownHours: items.cooldownHours, targetId: itemTargets.id, targetType: itemTargets.targetType, targetValue: itemTargets.targetValue, photoId: photos.itemId,
   }).from(items).innerJoin(itemTargets, eq(items.id, itemTargets.itemId))
     .leftJoin(photos, eq(items.id, photos.itemId)).orderBy(desc(items.createdAt)).all();
 }
