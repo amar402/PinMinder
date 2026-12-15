@@ -16,7 +16,7 @@ Spot a pullover jacket, a gift, or a household item you want? Snap a photo, jot 
 When you enter a monitored area, **PinMinder** sends a private notification. Tap it to see the saved photo, notes and price.
 
 * 🎯 **Chain & Category Geofencing:** Find nearby branches and store types mapped in OpenStreetMap.
-* 🧠 **Anti-Spam Smart Triggers:** Checks supported store hours and recent speed, then limits each reminder to one alert per 24 hours.
+* 🧠 **Anti-Spam Smart Triggers:** Checks supported store hours and recent speed, then applies each reminder’s alert interval (24 hours by default).
 * 🔒 **100% Local-First & Encrypted:** Photos, exact pins and lists stay on your device. Store discovery sends a rounded area and store filters to Overpass. No account or paid API key is required.
 
 ## Install on Android
@@ -67,7 +67,7 @@ There is no public TestFlight or App Store build yet. The APK is for Android onl
 3. Turn on nearby alerts, read the location explanation and choose **Continue**, then allow notifications. In **Settings → Privacy & Security → Location Services → PinMinder**, turn on **Precise Location** and choose **Always**. If iOS first offers **While Using the App**, grant it and complete the background request when prompted. Return to PinMinder and check the switch and place count.
 4. Leave the 500 m pin area and return with the app in the background. Keep the app installed and avoid force-quitting it during the test. Tap the alert and choose **Mark complete**. To restore the reminder, open **Completed**, select the item and tap **Reopen reminder**.
 
-On both platforms you can save reminders with alerts off. Exact pins work offline. A reminder can alert once per 24 hours. Camera, scanning and background delivery still need physical-device verification. [How location data is used](#privacy--security)
+On both platforms you can save reminders with alerts off. Exact pins work offline. The default interval between arrival alerts is 24 hours. Camera, scanning and background delivery still need physical-device verification. [How location data is used](#privacy--security)
 
 ## Google Play preparation
 
@@ -89,7 +89,9 @@ Two-minute in-store dwell, mall grouping and JSON backup are on the [roadmap](#r
 
 ## Smarter reminders
 
-**Store entries.** Before claiming the 24-hour cooldown, PinMinder checks cached OSM `opening_hours` against device local time. It understands weekly day lists and ranges, split shifts, overnight intervals, `24/7` and `off`. Missing or unsupported schedules such as public holidays allow the alert. Store data may be stale, and the phone's time zone may differ near a border.
+**Repeat visits.** In a build from the current source, choose **1 hour**, **24 hours** or **7 days** under **Minimum time between arrival alerts** when you create a reminder or open a saved one. Changing the interval counts from the last arrival alert. After the interval passes, the next eligible entry can alert again.
+
+**Store entries.** Before starting a reminder’s cooldown, PinMinder checks cached OSM `opening_hours` against device local time. It understands weekly day lists and ranges, split shifts, overnight intervals, `24/7` and `off`. Missing or unsupported schedules such as public holidays allow the alert. Store data may be stale, and the phone's time zone may differ near a border.
 
 A cached fix up to 30 seconds old with accuracy within 100 m suppresses store alerts above 20 km/h. A speed of 0.5–2 m/s at region registration selects the walking radius. This estimate uses no continuous polling or motion permissions. Unknown speeds allow alerts. A skipped entry needs another crossing to alert. Exact pins ignore both filters.
 
@@ -180,7 +182,8 @@ PinMinder/
 - [x] **v0.2.2 alert refresh** — Limit foreground location waits to seven seconds and store lookups to eight. Let users retry if location is unavailable.
 - [x] **v0.2.3 Play preparation** — Background-location explanation, public privacy policy, separate upload key and signed App Bundle.
 - [ ] Verify camera capture, OCR and background alerts on physical Android and iOS devices.
-- [ ] **v0.3.0 smarter triggers** — Two-minute in-store dwell within a 50 m area and user-configurable cooldowns.
+- [x] Choose the minimum time between arrival alerts for each reminder.
+- [ ] **v0.3.0 smarter triggers** — Two-minute in-store dwell within a 50 m area.
 - [ ] **v0.4.0 expanded workflows** — Mall grouping and JSON export/import.
 
 ## Contributing

@@ -119,6 +119,31 @@ test('native entries retry after delivery failure, suppress duplicates, and igno
   expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
 });
 
+test('reminders at the same pin become eligible again at their own intervals', async () => {
+  const hourly = addReminder(store.db, { ...draft, cooldownHours: 1 });
+  addReminder(store.db, draft);
+  await setMonitoring(true);
+  const firstArrival = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(firstArrival);
+  try {
+    await enter('pin/0,0');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenLastCalledWith(expect.objectContaining({
+      content: expect.objectContaining({ title: '2 reminders nearby' }),
+    }));
+    clock.mockReturnValue(firstArrival + 3_600_000 - 1);
+    await enter('pin/0,0');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    clock.mockReturnValue(firstArrival + 3_600_000);
+    await enter('pin/0,0');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenLastCalledWith(expect.objectContaining({
+      content: expect.objectContaining({ data: { itemId: hourly } }),
+    }));
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test('closed and fast entries leave the cooldown available for a walking visit', async () => {
   addReminder(store.db, { ...draft, targetType: 'BRAND', targetValue: 'Best Buy' });
   const location = (speed: number) => ({ coords: { latitude: 0, longitude: 0, speed } } as Location.LocationObject);

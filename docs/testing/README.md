@@ -10,7 +10,7 @@ A notification can work while location monitoring fails. Check them separately. 
 2. Open the reminder, choose **Send test alert** and allow notifications. A banner may be silent. Look in the notification list for **PinMinder test alert**.
 3. Close the reminder and go to your phone’s home screen. Tap the notification. Check that the original item opens. The notification itself should contain no item title, shop name, notes or coordinates.
 
-If the notification is missing, check the app’s notification settings. On Android, also check **Nearby reminders** under notification categories. Check Focus or Do Not Disturb before interpreting a missing banner. A test leaves the 24-hour limit unchanged.
+If the notification is missing, check the app’s notification settings. On Android, also check **Nearby reminders** under notification categories. Check Focus or Do Not Disturb before interpreting a missing banner. A test alert does not start the reminder’s cooldown.
 
 ## 2. Test one arrival with the screen locked
 
@@ -19,7 +19,7 @@ If the notification is missing, check the app’s notification settings. On Andr
 3. Wait for **Watching 1 place**. This means PinMinder requested monitoring from the OS. If setup stalls, record the exact message and stop here. An alert at setup counts separately from an arrival.
 4. Return to your phone’s home screen and lock it. Leave PinMinder running in the background. Walk into the 500 m area. Record the approximate crossing time privately. Stay near the destination for up to ten minutes. This is a test window, not a delivery guarantee.
 5. Record whether **A reminder is nearby** appeared before unlocking. Record the delay or “no alert within ten minutes”. Note if it appeared only after unlocking or reopening PinMinder. Tap it and check the correct item opens.
-6. If you received the alert, leave the area and re-enter within 24 hours. A duplicate for that item is unexpected. Mark it complete and check that it leaves the active list.
+6. If you received the alert, leave the area and re-enter within the reminder’s cooldown (24 hours by default). A duplicate for that item is unexpected. Mark it complete and check that it leaves the active list.
 
 If it fails, record the first result before changing settings. Retry with a new reminder. Change only one factor, such as battery saver. Avoid force-stopping the app, which can disable background work.
 

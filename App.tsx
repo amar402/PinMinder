@@ -10,9 +10,10 @@ import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import * as Notifications from 'expo-notifications';
 import { eq } from 'drizzle-orm';
-import { Button, color, styles } from './src/components/controls';
+import type { CooldownHours } from './src/config/cooldowns';
+import { Button, CooldownPicker, color, styles } from './src/components/controls';
 import { database, type Database } from './src/db/database';
-import { addReminder, getRadar, listReminders, type Reminder } from './src/db/reminders';
+import { addReminder, getRadar, listReminders, setReminderCooldown, type Reminder } from './src/db/reminders';
 import { items, photos } from './src/db/schema';
 import { AlertSettingsError, sendTestAlert } from './src/engine/alerts';
 import { refreshRadar, setMonitoring } from './src/engine/geofenceManager';
@@ -50,7 +51,10 @@ function TestAlert({ itemId }: { itemId: string }) {
   </>;
 }
 
-function Detail({ db, item, close, changed }: { db: Database; item: Reminder; close: () => void; changed: () => void }) {
+function Detail({ db, item, close, changed, onCooldownChange }: {
+  db: Database; item: Reminder; close: () => void; changed: () => void;
+  onCooldownChange: (hours: CooldownHours) => void;
+}) {
   const photo = item.photoId ? db.select({ jpeg: photos.jpeg }).from(photos).where(eq(photos.itemId, item.id)).get()?.jpeg : null;
   const apply = (mutation: () => void) => {
     try { mutation(); changed(); close(); }
@@ -64,6 +68,7 @@ function Detail({ db, item, close, changed }: { db: Database; item: Reminder; cl
     {item.sourceUrl && <Button secondary label="Open reference link" onPress={() => {
       void Linking.openURL(item.sourceUrl!).catch(() => Alert.alert('Could not open the reference link.'));
     }} />}
+    <CooldownPicker hours={item.cooldownHours} onChange={onCooldownChange} />
     <Button label={item.status === 'COMPLETED' ? 'Reopen reminder' : 'Mark complete'} onPress={() => apply(() => {
       db.update(items).set({ status: item.status === 'COMPLETED' ? 'ACTIVE' : 'COMPLETED' }).where(eq(items.id, item.id)).run();
     })} />
@@ -241,7 +246,14 @@ function Home() {
       }} />
     </Modal>}
     {db && detail && !capture && <Modal visible animationType="slide" onRequestClose={() => setSelected(null)}>
-      <Detail db={db} item={detail} changed={changed} close={() => setSelected(null)} />
+      <Detail db={db} item={detail} changed={changed} close={() => setSelected(null)} onCooldownChange={hours => {
+        try {
+          setReminderCooldown(db, detail.id, hours);
+          setRows(listReminders(db));
+        } catch (reason) {
+          Alert.alert('Could not update reminder', message(reason));
+        }
+      }} />
     </Modal>}
   </SafeAreaView>;
 }

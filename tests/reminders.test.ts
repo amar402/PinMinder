@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { activeTargets, addReminder, cachedPlaces, claimAlert, listReminders, releaseFailedAlert, saveLookup, type Draft } from '../src/db/reminders';
+import { activeTargets, addReminder, cachedPlaces, claimAlert, listReminders, releaseFailedAlert, saveLookup, setReminderCooldown, type Draft } from '../src/db/reminders';
 import { items } from '../src/db/schema';
 import { testStore } from './storeHarness';
 
@@ -38,6 +38,18 @@ test('cooldown claims are atomic, retryable after a delivery failure, and skip c
   store.db.update(items).set({ status: 'COMPLETED' }).where(eq(items.id, id)).run();
   expect(activeTargets(store.db)).toEqual([]);
   expect(claimAlert(store.db, id, now + 3 * 86_400_000)).toBeUndefined();
+});
+
+test('editing the interval uses the last arrival and persists the new choice', () => {
+  const id = addReminder(store.db, draft);
+  expect(listReminders(store.db)[0]?.cooldownHours).toBe(24);
+  const firstArrival = 1_000_000;
+  expect(claimAlert(store.db, id, firstArrival)).toBeTruthy();
+  setReminderCooldown(store.db, id, 168);
+  expect(listReminders(store.db)[0]?.cooldownHours).toBe(168);
+  expect(claimAlert(store.db, id, firstArrival + 24 * 3_600_000)).toBeUndefined();
+  setReminderCooldown(store.db, id, 1);
+  expect(claimAlert(store.db, id, firstArrival + 24 * 3_600_000)).toBeTruthy();
 });
 
 test('cache upserts names, expires rows and records successful empty searches', () => {

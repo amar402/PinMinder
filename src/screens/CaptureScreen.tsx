@@ -2,7 +2,8 @@ import { productFields } from '../components/product';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Field, styles } from '../components/controls';
+import type { CooldownHours } from '../config/cooldowns';
+import { Button, CooldownPicker, Field, styles } from '../components/controls';
 import { capturePhoto } from '../components/capturePhoto';
 import type { Draft } from '../db/reminders';
 import { getCurrentPin } from '../engine/geofenceManager';
@@ -16,6 +17,7 @@ export function CaptureScreen({ initial, onSave, onClose }: { initial: ReturnTyp
   const [mode, setMode] = useState<TargetType>('BRAND');
   const [brand, setBrand] = useState('');
   const [category, setCategory] = useState(Object.keys(categories)[0] ?? '');
+  const [cooldownHours, setCooldownHours] = useState<CooldownHours>(24);
   const [pin, setPin] = useState('');
   const [jpeg, setJpeg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,6 +62,7 @@ export function CaptureScreen({ initial, onSave, onClose }: { initial: ReturnTyp
             const point = await getCurrentPin(); setPin(point.latitude.toFixed(6) + ', ' + point.longitude.toFixed(6));
           })} />
         </View>}
+        <CooldownPicker hours={cooldownHours} onChange={setCooldownHours} />
         <Field label="Notes (optional)" placeholder="Size, target price or SKU" value={notes} onChangeText={setNotes} multiline maxLength={4000} />
         <Field label="Reference link (optional)" placeholder="https://" value={url} onChangeText={setUrl} keyboardType="url" autoCapitalize="none" autoCorrect={false} maxLength={2048} />
         {jpeg && <Image accessibilityLabel="Reference photo" style={styles.photo} source={{ uri: 'data:image/jpeg;base64,' + jpeg }} resizeMode="contain" />}
@@ -70,7 +73,7 @@ export function CaptureScreen({ initial, onSave, onClose }: { initial: ReturnTyp
       <View style={styles.dock}>
         {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         <Button label={busy ? "Please wait…" : "Save reminder"} disabled={busy} onPress={() => void perform(() =>
-          onSave({ title, notes, sourceUrl: url, targetType: mode, targetValue: mode === 'BRAND' ? brand : mode === 'CATEGORY' ? category : pin, jpeg }))} />
+          onSave({ title, notes, cooldownHours, sourceUrl: url, targetType: mode, targetValue: mode === 'BRAND' ? brand : mode === 'CATEGORY' ? category : pin, jpeg }))} />
       </View>
     </KeyboardAvoidingView>
   </SafeAreaView>;
