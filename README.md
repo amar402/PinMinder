@@ -92,7 +92,7 @@ There is no public TestFlight or App Store build yet. The APK is for Android onl
 3. Turn on nearby alerts, read the location explanation and choose **Continue**, then allow notifications. In **Settings → Privacy & Security → Location Services → PinMinder**, turn on **Precise Location** and choose **Always**. If iOS first offers **While Using the App**, grant it and complete the background request when prompted. Return to PinMinder and check the switch and place count.
 4. Lock your phone and walk into the 500 m pin area with the app in the background. Keep the app installed and avoid force-quitting it during the test. Tap the alert and choose **Mark complete**. To restore the reminder, open **Completed**, select the item and tap **Reopen reminder**.
 
-On both platforms you can save reminders with alerts off. Exact pins work offline. Arrival alerts are limited to one per reminder every 24 hours. Use **Open settings** to fix a permission error, then refresh or switch alerts on again. [Report a device test](https://github.com/myeraWorks/PinMinder/issues/new?template=device-test.yml)
+On both platforms you can save reminders with alerts off. Exact pins work offline. In 0.2.4, each reminder can alert once every 24 hours. Use **Open settings** to fix a permission error, then refresh or switch alerts on again. [Report a device test](https://github.com/myeraWorks/PinMinder/issues/new?template=device-test.yml)
 
 ## Build from source
 
@@ -140,7 +140,9 @@ To use your own Overpass server, set `EXPO_PUBLIC_OVERPASS_URL` to its HTTPS int
 
 ## Smarter reminders
 
-**Store entries.** Before claiming the 24-hour cooldown, PinMinder checks cached OSM `opening_hours` against device local time. It understands weekly day lists and ranges, split shifts, overnight intervals, `24/7` and `off`. Missing or unsupported schedules such as public holidays allow the alert. Store data may be stale, and the phone's time zone may differ near a border.
+**Repeat visits in source builds.** When you create or open a reminder, use **Minimum time between arrival alerts** to choose **1 hour**, **24 hours** (the default) or **7 days**. If you change the interval, the app counts it from the last arrival alert. The next eligible visit after that wait can trigger another alert.
+
+**Store entries.** Before starting a reminder's cooldown, PinMinder checks cached OSM `opening_hours` against device local time. It understands weekly day lists and ranges, split shifts, overnight intervals, `24/7` and `off`. Missing or unsupported schedules such as public holidays allow the alert. Store data may be stale, and the phone's time zone may differ near a border.
 
 A cached fix up to 30 seconds old with accuracy within 100 m suppresses store alerts above 20 km/h. A speed of 0.5–2 m/s at region registration selects the walking radius. This estimate uses no continuous polling or motion permissions. Unknown speeds allow alerts. A skipped entry needs another crossing to alert. Exact pins ignore both filters.
 
@@ -179,7 +181,7 @@ PinMinder is not on Google Play yet. The [Play preparation guide](docs/play/READ
 [Release history](docs/releases/README.md#release-notes) · [Android walkthrough](docs/android-0.2.4/README.md)
 
 - Verify locked-screen arrivals, permission recovery, camera and OCR on physical Android and iOS devices. [Contribute a test](docs/testing/README.md)
-- Explore a two-minute in-store delay and configurable cooldowns.
+- Explore a two-minute in-store delay.
 - Evaluate mall grouping and JSON import and export.
 
 ## Contributing

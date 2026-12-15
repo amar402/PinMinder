@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View, type TextInputProps, TextInput } from 'react-native';
+import { cooldownOptions, type CooldownHours } from '../config/cooldowns';
 
 export const color = { paper: '#F7F6EF', white: '#FFFFFF', ink: '#172E25', muted: '#52655A', line: '#CFD8CF', green: '#16543D', blue: '#006FCF', tint: '#E4F1FF', error: '#9D322C' };
 export const styles = StyleSheet.create({
@@ -29,6 +30,15 @@ export function Button({ label, onPress, secondary, disabled, selected }: Button
     style={({ pressed }) => [styles.button, secondary && styles.secondary, { opacity: disabled ? 0.5 : pressed ? 0.75 : 1 }]}>
     <Text style={[styles.buttonText, secondary && { color: '#0057A8' }]}>{label}</Text>
   </Pressable>;
+}
+
+export function CooldownPicker({ hours, onChange }: { hours: number; onChange: (hours: CooldownHours) => void }) {
+  return <View style={styles.field}>
+    <Text style={styles.label}>Minimum time between arrival alerts</Text>
+    <View style={styles.options}>{cooldownOptions.map(option =>
+      <Button key={option.hours} label={option.label} selected={hours === option.hours}
+        secondary={hours !== option.hours} onPress={() => onChange(option.hours)} />)}</View>
+  </View>;
 }
 
 export function Field({ label, ...props }: TextInputProps & { label: string }) {

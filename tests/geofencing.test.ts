@@ -4,7 +4,7 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { database } from '../src/db/database';
-import { addReminder, getRadar, type Draft } from '../src/db/reminders';
+import { addReminder, getRadar, setReminderCooldown, type Draft } from '../src/db/reminders';
 import { items } from '../src/db/schema';
 import { AlertSettingsError, sendTestAlert } from '../src/engine/alerts';
 import { ANCHOR, getCurrentPin, refreshRadar, setMonitoring, TASK } from '../src/engine/geofenceManager';
@@ -117,6 +117,62 @@ test('native entries retry after delivery failure, suppress duplicates, and igno
   store.db.update(items).set({ status: 'COMPLETED', lastTriggeredAt: null }).where(eq(items.id, id)).run();
   await enter('pin/0,0');
   expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+});
+
+test('reminders at the same pin become eligible again at their own intervals', async () => {
+  const hourly = addReminder(store.db, { ...draft, cooldownHours: 1 });
+  addReminder(store.db, draft);
+  await setMonitoring(true);
+  const firstArrival = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(firstArrival);
+  try {
+    await enter('pin/0,0');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenLastCalledWith(expect.objectContaining({
+      content: expect.objectContaining({ title: '2 reminders nearby' }),
+    }));
+    clock.mockReturnValue(firstArrival + 3_600_000 - 1);
+    await enter('pin/0,0');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    clock.mockReturnValue(firstArrival + 3_600_000);
+    await enter('pin/0,0');
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2);
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenLastCalledWith(expect.objectContaining({
+      content: expect.objectContaining({ data: { itemId: hourly } }),
+    }));
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test('a failed repeat alert preserves the last successful arrival when the interval increases', async () => {
+  const itemId = addReminder(store.db, { ...draft, cooldownHours: 1 });
+  await setMonitoring(true);
+  const hour = 3_600_000;
+  const firstArrival = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(firstArrival);
+  const schedule = jest.mocked(Notifications.scheduleNotificationAsync);
+  try {
+    await enter('pin/0,0');
+    expect(schedule).toHaveBeenCalledTimes(1);
+
+    clock.mockReturnValue(firstArrival + hour);
+    schedule.mockRejectedValueOnce(new Error('unavailable'));
+    await expect(enter('pin/0,0')).rejects.toThrow('unavailable');
+
+    setReminderCooldown(store.db, itemId, 168);
+    clock.mockReturnValue(firstArrival + 2 * hour);
+    await enter('pin/0,0');
+    expect(schedule).toHaveBeenCalledTimes(2);
+
+    clock.mockReturnValue(firstArrival + 168 * hour);
+    await enter('pin/0,0');
+    expect(schedule).toHaveBeenCalledTimes(3);
+    expect(schedule).toHaveBeenLastCalledWith(expect.objectContaining({
+      content: expect.objectContaining({ data: { itemId } }),
+    }));
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 test('closed and fast entries leave the cooldown available for a walking visit', async () => {

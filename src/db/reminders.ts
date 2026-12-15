@@ -1,11 +1,12 @@
 import { and, between, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'expo-crypto';
+import type { CooldownHours } from '../config/cooldowns';
 import { categoryTags, parsePin, type Place, type TargetType } from '../engine/places';
 import type { Database } from './database';
 import type { Bounds } from '../engine/overpassClient';
 import { cachedPois, items, itemTargets, lookups, photos, radar } from './schema';
 
-export type Draft = { title: string; notes: string; sourceUrl: string; targetType: TargetType; targetValue: string; jpeg: string | null };
+export type Draft = { title: string; notes: string; sourceUrl: string; targetType: TargetType; targetValue: string; jpeg: string | null; cooldownHours?: CooldownHours };
 
 export function addReminder(db: Database, draft: Draft) {
   const title = draft.title.trim();
@@ -28,17 +29,21 @@ export function addReminder(db: Database, draft: Draft) {
   }
   const id = randomUUID();
   db.transaction(tx => {
-    tx.insert(items).values({ id, title, notes: draft.notes.trim(), sourceUrl: sourceUrl || null, createdAt: Date.now() }).run();
+    tx.insert(items).values({ id, title, notes: draft.notes.trim(), sourceUrl: sourceUrl || null, cooldownHours: draft.cooldownHours, createdAt: Date.now() }).run();
     tx.insert(itemTargets).values({ id: randomUUID(), itemId: id, targetType: draft.targetType, targetValue }).run();
     if (draft.jpeg) tx.insert(photos).values({ itemId: id, jpeg: draft.jpeg }).run();
   });
   return id;
 }
 
+export function setReminderCooldown(db: Database, id: string, cooldownHours: CooldownHours) {
+  db.update(items).set({ cooldownHours }).where(eq(items.id, id)).run();
+}
+
 export function listReminders(db: Database) {
   return db.select({
     id: items.id, title: items.title, notes: items.notes, sourceUrl: items.sourceUrl, status: items.status,
-    targetType: itemTargets.targetType, targetValue: itemTargets.targetValue, photoId: photos.itemId,
+    cooldownHours: items.cooldownHours, targetType: itemTargets.targetType, targetValue: itemTargets.targetValue, photoId: photos.itemId,
   }).from(items).innerJoin(itemTargets, eq(items.id, itemTargets.itemId))
     .leftJoin(photos, eq(items.id, photos.itemId)).orderBy(desc(items.createdAt)).all();
 }
@@ -77,14 +82,22 @@ export function saveLookup(db: Database, query: string, places: Place[], now: nu
   });
 }
 
-// An atomic compare-and-set prevents duplicate OS events from claiming the same reminder.
-export function claimAlert(db: Database, id: string, now: number) {
+export type AlertClaim = { itemId: string; title: string; claimedAt: number; previousTriggeredAt: number | null };
+
+export function claimAlert(db: Database, id: string, now: number): AlertClaim | undefined {
   const eligible = or(isNull(items.lastTriggeredAt), lte(items.lastTriggeredAt, sql`${now} - ${items.cooldownHours} * 3600000`));
-  return db.update(items).set({ lastTriggeredAt: now }).where(and(
-    eq(items.id, id), eq(items.status, 'ACTIVE'), eq(items.triggerMode, 'PASS_BY'), eligible,
-  )).returning({ title: items.title }).get();
+  // Take the write lock before reading the timestamp that a failed delivery must restore.
+  return db.transaction(tx => {
+    const previous = tx.select({ title: items.title, previousTriggeredAt: items.lastTriggeredAt })
+      .from(items).where(and(eq(items.id, id), eq(items.status, 'ACTIVE'), eq(items.triggerMode, 'PASS_BY'), eligible)).get();
+    if (!previous) return;
+    tx.update(items).set({ lastTriggeredAt: now }).where(eq(items.id, id)).run();
+    return { ...previous, itemId: id, claimedAt: now };
+  }, { behavior: 'immediate' });
 }
 
-export function releaseFailedAlert(db: Database, id: string, claimedAt: number) {
-  db.update(items).set({ lastTriggeredAt: null }).where(and(eq(items.id, id), eq(items.lastTriggeredAt, claimedAt))).run();
+export function releaseFailedAlert(db: Database, claim: AlertClaim) {
+  db.update(items).set({ lastTriggeredAt: claim.previousTriggeredAt }).where(and(
+    eq(items.id, claim.itemId), eq(items.lastTriggeredAt, claim.claimedAt),
+  )).run();
 }

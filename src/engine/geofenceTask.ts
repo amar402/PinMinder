@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { notificationBlocker, sendArrivalAlert } from './alerts';
 import { database } from '../db/database';
-import { activeTargets, claimAlert, getRadar, releaseFailedAlert } from '../db/reminders';
+import { activeTargets, claimAlert, getRadar, releaseFailedAlert, type AlertClaim } from '../db/reminders';
 import { cachedPois } from '../db/schema';
 import { ANCHOR, refreshRadar, TASK } from './geofenceManager';
 import { sitesFor } from './places';
@@ -35,12 +35,15 @@ TaskManager.defineTask<RegionEvent>(TASK, async ({ data, error }) => {
   // Android may silently discard a notification if its channel was muted.
   // Leave the reminder eligible for the next entry after permission returns.
   if (!site || await notificationBlocker() || !getRadar(db).enabled) return;
-  const claimed = [...site.itemIds].filter(itemId => claimAlert(db, itemId, now));
-  if (!claimed.length) return;
+  const claims: AlertClaim[] = [];
   try {
-    await sendArrivalAlert(claimed);
+    for (const itemId of site.itemIds) {
+      const claim = claimAlert(db, itemId, now);
+      if (claim) claims.push(claim);
+    }
+    if (claims.length) await sendArrivalAlert(claims.map(claim => claim.itemId));
   } catch (reason) {
-    for (const itemId of claimed) releaseFailedAlert(db, itemId, now);
+    for (const claim of claims) releaseFailedAlert(db, claim);
     throw reason;
   }
 });
