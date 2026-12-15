@@ -2,7 +2,7 @@ import { Alert } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
 export const PRIVACY_URL = 'https://pinminder-privacy.builtflamingo5.chatgpt.site/privacy/';
-export const LOCATION_DISCLOSURE = 'PinMinder uses location to alert you near saved pins and matching stores, even when the app is closed or not in use. Store searches send a rounded area and store filters to Overpass. Reminders, photos and exact pins stay on this device.';
+export const LOCATION_DISCLOSURE = 'Get a notification when you reach a saved spot or store. PinMinder needs precise location in the background, even when the app is closed. You can keep saving reminders with alerts off. Store searches send a rounded area and store filters to Overpass. Your reminders, photos and exact pins stay on this device.';
 const consentKey = 'pinminder-background-location-disclosure-v1';
 
 export async function confirmNearbyAlerts(): Promise<boolean> {

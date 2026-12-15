@@ -32,6 +32,8 @@ def tree():
 
 
 def tap(label, field=False):
+    # The published APK and source builds use different place labels.
+    aliases = {"Retailer": ("Store chain", "Retailer"), "Exact pin": ("One spot", "Exact pin")}.get(label, (label,))
     for i in range(4):
         nodes = tree()
         for n in nodes:
@@ -39,7 +41,7 @@ def tap(label, field=False):
             if (field and a["class"].endswith("EditText")) or (
                 not field
                 and any(
-                    a[k].casefold().startswith(label.casefold())
+                    a[k].casefold().startswith(tuple(name.casefold() for name in aliases))
                     for k in ("text", "content-desc")
                 )
             ):
@@ -74,8 +76,8 @@ def tap(label, field=False):
                 ty = min((y + b) // 2, h - (100 if density == 240 else 60))
                 sh(f"input tap {(x + r) // 2} {ty}")
                 time.sleep(0.55)
-                return
-        if label in ("Active", "Completed", "Enable nearby alerts"):
+                return a["content-desc"] or a["text"]
+        if label in ("Active", "Completed", "Enable nearby alerts", "Close", "Cancel"):
             sh(f"input swipe {w // 2} {int(h * 0.3)} {w // 2} {int(h * 0.8)} 400")
             continue
         if i == 0:
@@ -96,17 +98,33 @@ def press_node(node):
     time.sleep(0.7)
 
 
-def wait_node(predicate, error):
+def wait_node(predicate, error, scroll=False):
     for _ in range(5):
         for node in tree():
             if predicate(node):
                 return node
-        time.sleep(0.5)
+        if scroll:
+            swipe()
+        else:
+            time.sleep(0.5)
     raise AssertionError(error)
 
 
 def label(node):
     return node.get("text") or node.get("content-desc", "")
+
+
+def is_active_tab(node):
+    # Android may expose the accessible value together with the tab label.
+    return any(re.fullmatch(r"Active(?:,\s*\d+ reminders?|\s*·\s*\d+)?", node.get(key, ""))
+               for key in ("text", "content-desc"))
+
+
+def is_store_result(text):
+    return text.startswith(("Watching ", "No matching places", "Location unavailable",
+                            "Store search unavailable")) or bool(re.fullmatch(
+        r"Tap Refresh(?: in \d+ seconds?)? to search for stores\.", text
+    ))
 
 
 def check_test_alert():
@@ -120,11 +138,11 @@ def check_test_alert():
     press_node(allow)
     wait_node(
         lambda n: n.get("text", "").startswith("Check your notifications"),
-        "Test notification request did not finish",
+        "Test notification request did not finish", scroll=True,
     )
     snap("07-sent")
     tap("Close")
-    wait_node(lambda n: label(n) == "Active", "Detail was still open")
+    wait_node(is_active_tab, "Detail was still open")
     sh("input keyevent KEYCODE_HOME")
     time.sleep(1)
     sh("cmd statusbar expand-notifications")
@@ -138,9 +156,9 @@ def check_test_alert():
     assert match is not None, "Android did not show the test alert in the notification shade"
     snap("07-notification")
     press_node(match)
-    wait_node(lambda n: label(n) == "Mark complete", "Tap did not reopen reminder details")
+    wait_node(lambda n: label(n) == "Close", "Tap did not reopen reminder details")
     titles = [label(n) for n in tree()]
-    assert "Navy fleece pullover" in titles and "Walmart" in titles, "Wrong reminder opened"
+    assert "Navy fleece pullover" in titles and any("Walmart" in title for title in titles), "Wrong reminder opened"
     snap("07-opened")
     print("Android displayed the test notification and tapping it reopened the saved item", flush=True)
 
@@ -158,15 +176,13 @@ def check_exact_pin():
     if "mInputShown=true" in sh("dumpsys input_method"):
         sh("input keyevent 4")
     time.sleep(0.6)
-    tap("Exact pin")
-    if w == 640:
-        sh("input swipe 320 838 320 542 650")
-        time.sleep(0.7)
+    if tap("Exact pin") == "One spot":
+        tap("Enter a spot manually")
     coordinate = wait_node(
         lambda n: n.get("class", "").endswith("EditText")
         and (n.get("content-desc") == "Latitude, longitude"
              or n.get("text", "").startswith("12.9716")),
-        "Could not find the coordinates field",
+        "Could not find the coordinates field", scroll=True,
     )
     press_node(coordinate)
     sh("input text 12.9716,77.5946")
@@ -306,10 +322,7 @@ try:
         assert elapsed < 20, "Refresh still pending after 20 seconds"
     snap("12-result")
     print(f"Refresh finished by {elapsed:.1f} seconds", labels, flush=True)
-    assert any(
-        t.startswith(("Watching ", "No matching places", "Location unavailable"))
-        for t in labels
-    ), "Unexpected alert status"
+    assert any(is_store_result(text) for text in labels), "Unexpected alert status"
     if any("Turn off alerts" in n.get("content-desc", "") for n in tree()):
         tap("Turn off alerts")
         snap("12-off")

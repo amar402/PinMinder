@@ -1,5 +1,5 @@
 module.exports = {
   preset: 'jest-expo',
-  testMatch: ['**/*.test.ts'],
+  testMatch: ['**/*.test.ts?(x)'],
   watchman: false,
 };

@@ -23,9 +23,20 @@ function entryRegion({ latitude, longitude, id }: Site, speed?: number | null): 
   return { latitude, longitude, identifier: id, radius: walking ? 200 : PASS_BY_RADIUS, notifyOnEnter: true, notifyOnExit: false };
 }
 
-function summary(count: number) {
-  return count === 0 ? 'No matching places found nearby.'
-    : `Watching ${count} ${count === 1 ? 'place' : 'places'}.`;
+type LookupState = 'ready' | 'unavailable' | { retryAt: number };
+async function summary(count: number, lookupState: LookupState = 'ready') {
+  if (!await Location.hasStartedGeofencingAsync(TASK)) return 'Monitoring has not started. Tap Refresh to try again.';
+  const watching = count > 0 ? `Watching ${count} ${count === 1 ? 'place' : 'places'}.` : '';
+  if (typeof lookupState === 'object') {
+    const seconds = Math.ceil((lookupState.retryAt - Date.now()) / 1000);
+    const wait = seconds > 0 ? ` in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}` : '';
+    const retry = `Tap Refresh${wait} to search for stores.`;
+    return watching ? `${watching} ${retry}` : retry;
+  }
+  if (lookupState === 'unavailable') {
+    return watching ? `${watching} Store search unavailable. Using saved places.` : 'Store search unavailable. Check your connection and tap Refresh.';
+  }
+  return watching || 'No matching places found nearby. Try another store or save one spot.';
 }
 
 // Expo's one-shot native request can outlive the screen. Only use a result
@@ -55,7 +66,7 @@ async function currentPoint(fresh: boolean, signal?: AbortSignal) {
 export async function getCurrentPin(): Promise<Point> {
   if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Allow location access or enter the coordinates yourself.');
   const pin = await currentPoint(false);
-  if (!pin) throw new Error('Location unavailable. Enter coordinates or try again.');
+  if (!pin) throw new Error('Location unavailable. Enter coordinates manually or try again.');
   return pin;
 }
 
@@ -128,11 +139,11 @@ async function reconcile(anchorExited: boolean): Promise<string> {
     db.update(radar).set({ anchorLat: anchor.latitude, anchorLon: anchor.longitude }).where(eq(radar.id, 1)).run();
     return sites.length;
   };
-  let notice = '';
+  let lookupState: LookupState = 'ready';
   const coverage = query && db.select().from(lookups).where(eq(lookups.query, query)).get();
   if (query && (!coverage || coverage.expiresAt <= now)) {
     if (state.lastAttemptAt !== null && now - state.lastAttemptAt < REQUEST_INTERVAL) {
-      notice = ' Store lookup can refresh in a minute.';
+      lookupState = { retryAt: state.lastAttemptAt + REQUEST_INTERVAL };
     } else {
       const local = activeTargets(db);
       if (local.some(t => t.targetType === 'EXACT_PIN') || cachedPlaces(db, now, searchBoxes(anchor)).length) {
@@ -145,7 +156,7 @@ async function reconcile(anchorExited: boolean): Promise<string> {
         const places = await fetchPlaces(query, lookup);
         saveLookup(db, query, places, now, now + CACHE_TTL);
       } catch {
-        notice = ' Store lookup unavailable. Using saved places.';
+        lookupState = 'unavailable';
       } finally {
         lookup = undefined;
       }
@@ -156,7 +167,7 @@ async function reconcile(anchorExited: boolean): Promise<string> {
   const currentTargets = activeTargets(db);
   if (!currentTargets.length) return reconcile(false);
   const count = await register(currentTargets);
-  return summary(count) + notice;
+  return summary(count, lookupState);
 }
 
 // Expo replaces the entire native list. Apply refreshes in order when several edits arrive.
