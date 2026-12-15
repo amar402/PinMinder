@@ -25,4 +25,5 @@ fi
   -sigalg SHA256withRSA -digestalg SHA-256 -signedjar "$2" "$1" pinminder-upload
 "${signer[@]}" -verify "$2"
 keytool -printcert -jarfile "$2" | grep -F "$expected"
-sha256sum "$2" > "$2.sha256"
+digest=$(sha256sum "$2" | cut -d' ' -f1)
+printf '%s  %s\n' "$digest" "$(basename "$2")" > "$2.sha256"
