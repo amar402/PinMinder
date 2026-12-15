@@ -69,6 +69,12 @@ There is no public TestFlight or App Store build yet. The APK is for Android onl
 
 On both platforms you can save reminders with alerts off. Exact pins work offline. A reminder can alert once per 24 hours. Camera, scanning and background delivery still need physical-device verification. [How location data is used](#privacy--security)
 
+## Google Play preparation
+
+Version 0.2.3 adds a Play App Bundle build and an explanation before background-location permission requests. The app is not yet published on Google Play. The latest downloadable GitHub APK above remains 0.2.2 until a new APK release is published.
+
+[First-time Play publication and signing-key recovery](docs/play/README.md) · [Privacy policy](https://pinminder-privacy.builtflamingo5.chatgpt.site/privacy/) · [Store-listing draft](docs/play/listing.md)
+
 ## Features
 
 | Feature | How it works |

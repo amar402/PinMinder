@@ -9,3 +9,7 @@ The operating system receives the regions it monitors and schedules notification
 ## Reporting a vulnerability
 
 Use the private reporting option in the repository's Security tab when available. If you cannot reach a private reporting channel, open a public issue asking the maintainer for private contact details. Share reproduction details, logs and private data only through that private channel. [Repository security](https://github.com/amar402/PinMinder/security)
+
+## Publisher signing credentials
+
+Android app-signing and Play upload keys are separate from each user's database-encryption key. Publisher keys contain no reminder data. The original signing certificate identifies compatible APK updates. A separate upload certificate is used for Play submissions. Keep both private keys and passwords in an encrypted vault outside this public repository. [Backup recovery and Play App Signing](docs/play/README.md)

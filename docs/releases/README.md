@@ -1,5 +1,7 @@
 # Android releases
 
+[Google Play App Bundles and signing backups](../play/README.md)
+
 The app, tests and release workflows live on `main`. Each public release has a Git tag at the exact app build commit. A release branch is unnecessary.
 
 ## Run the walkthrough
