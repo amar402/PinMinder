@@ -7,17 +7,17 @@
 [![Map Data: OpenStreetMap](https://img.shields.io/badge/Powered%20by-OpenStreetMap-7EBC6F.svg)](https://www.openstreetmap.org)
 [![Privacy: 100% Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-success.svg)](#privacy--security)
 
-[Download the Android APK](https://github.com/amar402/PinMinder/releases/download/v0.2.1/PinMinder-0.2.1.apk) · [Installation steps](#install-on-android) · [iPhone and iPad](#iphone-and-ipad) · [Before and after](docs/android-0.2.1/README.md)
+[Download the Android APK](https://github.com/amar402/PinMinder/releases/download/v0.2.1/PinMinder-0.2.1.apk) · [Installation steps](#install-on-android) · [How to use on Android](#how-to-use-pinminder-on-android) · [iPhone and iPad](#iphone-and-ipad) · [How to use on iOS](#how-to-use-pinminder-on-ios) · [Before and after](docs/android-0.2.1/README.md)
 
 > **Stop setting 5:00 PM alarms for errands you only run when you're in the neighborhood.**
 
 Spot a pullover jacket, a gift, or a household item you want? Snap a photo, jot down your size and target price, and bind it to **any branch of a retailer** (like *Walmart* or *Best Buy*) or an **entire store category** (like *Clothing* or *Electronics*). 
 
-The next time you walk past—or step inside—a matching store, **PinMinder** nudges you with the photo, notes, and price right when it matters.
+When you enter a monitored area, **PinMinder** sends a private notification. Tap it to see the saved photo, notes and price.
 
-* 🎯 **Chain & Category Geofencing:** No more pinning one street address. Match *any* store in a chain or category nationwide.
-* 🧠 **Anti-Spam Smart Triggers:** Filters out highway drive-bys, verifies in-store dwell time, and respects cooldowns.
-* 🔒 **100% Local-First & Encrypted:** Photos, coordinates, and lists never leave your device. Powered by OpenStreetMap with zero cloud accounts or paid API keys.
+* 🎯 **Chain & Category Geofencing:** Find nearby branches and store types mapped in OpenStreetMap.
+* 🧠 **Anti-Spam Smart Triggers:** Checks supported store hours and recent speed, then limits each reminder to one alert per 24 hours.
+* 🔒 **100% Local-First & Encrypted:** Photos, exact pins and lists stay on your device. Store discovery sends a rounded area and store filters to Overpass. No account or paid API key is required.
 
 ## Install on Android
 
@@ -44,17 +44,30 @@ Run `sha256sum PinMinder-0.2.1.apk` on Linux, `shasum -a 256 PinMinder-0.2.1.apk
 
 </details>
 
-### Try your first reminder
+### How to use PinMinder on Android
 
-1. Tap **Add reminder**, enter an item, then choose **Exact pin**. Enter coordinates or tap **Use current location**. Tap **Save reminder**.
-2. Turn on the switch beside **Nearby alerts**. Allow notifications and precise location. For alerts while the app is closed, open **Settings → Apps → PinMinder → Permissions → Location** and choose **Allow all the time**. Return to PinMinder and check that the switch is on.
-3. Leave the 500 m area around your pin and return. Android can delay alerts. Tap the notification to see the reminder. Once it fires, it has a 24-hour cooldown.
+1. Tap **Add reminder**. Type an item, or tap **Scan price tag** and check the suggested title and notes. To save a product from another app, choose **Share → PinMinder**. Add a title if you shared only a link.
+2. Select **Retailer** for a chain, **Store type** for a category or **Exact pin** for one place. For a first test, use **Exact pin → Use current location** at a place you can revisit. Tap **Save reminder**.
+3. Switch on nearby alerts at the top of the list. Allow notifications and precise location. In **Settings → Apps → PinMinder → Permissions → Location**, choose **Allow all the time**. Return to the app and turn the switch on again if needed.
+4. Check for **Watching 1 place** with a single pin. If location is unavailable, turn on device location and tap the circular refresh arrow. A new retailer or store search needs internet access.
+5. Leave the 500 m pin area, then return. Android can delay the alert. Tap the notification, open the item and choose **Mark complete**. To put it back on the list, go to **Completed**, select it and tap **Reopen reminder**.
 
-You can save reminders with alerts off. Camera access is only needed for photos and tag scans. Exact pins work offline. Looking up stores sends a rounded search area and store filters to Overpass. [How location data is used](#privacy--security)
+## iPhone and iPad
 
-### iPhone and iPad
+There is no public TestFlight or App Store build yet. The APK is for Android only. To install on a physical iPhone or iPad, use a Mac with Xcode, CocoaPods and an Apple development team that supports App Groups.
 
-The APK works only on Android. There’s no public TestFlight or App Store build yet. To install from source on a Mac, follow [Build from source](#build-from-source) and use the iOS command.
+1. Follow [Build from source](#build-from-source) through `npm ci`. Connect and trust your device. Enable **Developer Mode** in **Settings → Privacy & Security** if prompted.
+2. Run `npx expo prebuild --platform ios`. Open the generated `.xcworkspace` in Xcode. Under **Signing & Capabilities**, choose the same team for PinMinder and its share extension. Both need the same registered App Group. If your team needs a unique bundle identifier, change `expo.ios.bundleIdentifier` in `app.json` before prebuilding. The default group is `group.<bundle identifier>`.
+3. Run `npm run ios -- --device`, select your device and keep Metro running. On later development sessions, run `npm start` and open the development build. Expo Go lacks the native modules this app needs.
+
+### How to use PinMinder on iOS
+
+1. Open PinMinder and tap **Add reminder**. Enter an item or choose **Scan price tag** and allow camera access. From Safari, you can also use **Share → PinMinder**. Look under **More** if it is hidden. Check the title before saving.
+2. Choose **Retailer**, **Store type** or **Exact pin**. To test without a store search, select **Exact pin → Use current location**, allow location access and tap **Save reminder**.
+3. Turn on nearby alerts and allow notifications. In **Settings → Privacy & Security → Location Services → PinMinder**, turn on **Precise Location** and choose **Always**. If iOS first offers **While Using the App**, grant it and complete the background request when prompted. Return to PinMinder and check the switch and place count.
+4. Leave the 500 m pin area and return with the app in the background. Keep the app installed and avoid force-quitting it during the test. Tap the alert and choose **Mark complete**. To restore the reminder, open **Completed**, select the item and tap **Reopen reminder**.
+
+On both platforms you can save reminders with alerts off. Exact pins work offline. A reminder can alert once per 24 hours. Camera, scanning and background delivery still need physical-device verification. [How location data is used](#privacy--security)
 
 ## Features
 
@@ -163,6 +176,8 @@ PinMinder/
 - [ ] **v0.4.0 expanded workflows** — Mall grouping and JSON export/import.
 
 ## Contributing
+
+[Run the Android walkthrough or publish a signed release](docs/releases/README.md)
 
 To add regional chains or store types, edit `src/config/osm-taxonomy.json` and include a public example of the OSM tags. For changes to geofencing, describe the route, permissions and expected notification. Use public test coordinates in issues. [Open issues](https://github.com/amar402/PinMinder/issues) · [Contribution and device-testing guide](CONTRIBUTING.md)
 
