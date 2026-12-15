@@ -1,6 +1,6 @@
 # Publish PinMinder on Google Play
 
-PinMinder uses a personal developer account. Version 0.2.3 has Android version code 6 and package `io.github.amar402.pinminder`. Google Play publication is separate from the APKs on GitHub Releases. [Version 0.2.3 validation record](0.2.3-validation.md)
+PinMinder uses a personal developer account. Version 0.2.4 has Android version code 7 and package `io.github.amar402.pinminder`. Google Play publication is separate from the APKs on GitHub Releases. [Version 0.2.4 validation record](0.2.4-validation.md)
 
 ## Keep the signing identity
 
@@ -58,8 +58,8 @@ Changing `app.json` on `main` starts **Android APK and Play bundle**. It can als
 ```bash
 export PINMINDER_UPLOAD_KEYSTORE=/private/path/pinminder-upload.p12
 export PINMINDER_UPLOAD_PASSWORD_FILE=/private/path/upload-password
-scripts/sign-play-bundle.sh /private/path/app-release.aab /private/path/PinMinder-0.2.3.aab
-java -jar /trusted/path/bundletool.jar validate --bundle=/private/path/PinMinder-0.2.3.aab
+scripts/sign-play-bundle.sh /private/path/app-release.aab /private/path/PinMinder-0.2.4.aab
+java -jar /trusted/path/bundletool.jar validate --bundle=/private/path/PinMinder-0.2.4.aab
 ```
 
 The signing script requires the expected upload certificate, rejects an already-signed input and writes a SHA-256 checksum. Android signing certificates are self-signed, so JAR tools can report a self-signed certificate or untrusted chain. Verify the signature and the exact registered certificate fingerprint rather than treating those trust-store warnings as a different key. App Bundles use JAR signing. APKs use `apksigner` and the original app-signing key. Upload the signed `.aab` to Play's internal testing track. Internal app sharing can use a different signing certificate, so use the internal testing track for compatibility checks.
@@ -74,7 +74,7 @@ The public [privacy policy](https://pinminder-privacy.builtflamingo5.chatgpt.sit
 - Use real app screenshots and the [store-listing draft](listing.md). Complete the content-rating, audience and ads forms honestly. The app currently has no advertising or user account.
 - Complete Data safety from the [data-flow notes](data-safety.md). Local storage alone does not describe the requests to Overpass. Check the final bundled SDKs and their behaviour before certifying the form.
 - Declare background location for nearby shopping and errand reminders. Record a short video showing the in-app explanation, permission flow and a real alert while the app is in the background. The permission is central to this feature, and approval is Google's decision.
-- Install the Play-delivered build over the signed GitHub 0.2.2 APK on a physical Android phone. Confirm that reminders and photos survive. Test camera capture, OCR, denied permissions, alerts off and background entry. Check exact pins without a network connection and stores with connectivity.
+- Install the Play-delivered build over the previous signed GitHub APK on a physical Android phone. Confirm that reminders and photos survive. Test camera capture, OCR, denied permissions, alerts off and background entry. Check exact pins without a network connection and stores with connectivity.
 - Check Play's pre-launch report, supported devices, target API level and native 16 KB page-size compatibility before promoting the release.
 - New personal accounts currently require at least 12 testers opted into a closed test continuously for 14 days before applying for production access. Recruit real testers, collect their feedback and address failures before applying. Confirm the current requirement in your Console.
 
