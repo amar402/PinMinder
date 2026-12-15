@@ -4,7 +4,7 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { database } from '../src/db/database';
-import { addReminder, getRadar, setReminderCooldown, type Draft } from '../src/db/reminders';
+import { addReminder, getRadar, listReminders, updateReminder, setReminderCooldown, type Draft } from '../src/db/reminders';
 import { items } from '../src/db/schema';
 import { AlertSettingsError, sendTestAlert } from '../src/engine/alerts';
 import { ANCHOR, getCurrentPin, refreshRadar, setMonitoring, TASK } from '../src/engine/geofenceManager';
@@ -403,6 +403,27 @@ describe('entry order', () => {
     return ids;
   };
   const triggered = (ids: string[]) => ids.map(id => store.db.select().from(items).where(eq(items.id, id)).get()!.lastTriggeredAt);
+
+  test.each([1, 2])('rechecks %i store reminders after a pending location fix', async count => {
+    const ids = await watchStore('24/7', count);
+    let finish!: () => void;
+    jest.mocked(Location.getLastKnownPositionAsync).mockImplementationOnce(() =>
+      new Promise(resolve => { finish = () => resolve(null); }));
+    const entry = enter('node/1');
+    await new Promise(resolve => setImmediate(resolve));
+    const edited = listReminders(store.db).find(item => item.id === ids[0])!;
+    updateReminder(store.db, edited, { ...draft, targetType: 'BRAND', targetValue: 'Walmart' });
+    finish();
+    await entry;
+    expect(triggered(ids)[0]).toBeNull();
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(count - 1);
+    if (count === 2) {
+      expect(triggered(ids)[1]).toEqual(expect.any(Number));
+      expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({
+        content: expect.objectContaining({ data: { itemId: ids[1] } }),
+      }));
+    }
+  });
 
   test('a closed store skips the location fix', async () => {
     await watchStore('off');

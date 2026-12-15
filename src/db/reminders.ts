@@ -77,7 +77,7 @@ export function listReminders(db: Database) {
 }
 export type Reminder = ReturnType<typeof listReminders>[number];
 
-export function activeTargets(db: Database) {
+export function activeTargets(db: Store) {
   return db.select({ itemId: itemTargets.itemId, targetType: itemTargets.targetType, targetValue: itemTargets.targetValue })
     .from(itemTargets).innerJoin(items, eq(items.id, itemTargets.itemId))
     .where(and(eq(items.status, 'ACTIVE'), eq(items.triggerMode, 'PASS_BY'))).all();

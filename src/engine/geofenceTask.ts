@@ -33,8 +33,7 @@ TaskManager.defineTask<RegionEvent>(TASK, async ({ data, error }) => {
     ? db.select().from(cachedPois).where(and(eq(cachedPois.osmId, id), gt(cachedPois.expiresAt, now))).all()
     : [];
   if (store && openAt(places[0]?.openingHours, new Date(now)) === false) return;
-  const site = sitesFor(activeTargets(db), places).get(id);
-  if (!site) return;
+  if (!sitesFor(activeTargets(db), places).has(id)) return;
   const [fix, blocked] = await Promise.all([
     store ? Location.getLastKnownPositionAsync({ maxAge: 30000, requiredAccuracy: 100 }).catch(() => null) : null,
     // Android may silently discard a notification if its channel was muted.
@@ -44,7 +43,11 @@ TaskManager.defineTask<RegionEvent>(TASK, async ({ data, error }) => {
   // Alerts can be switched off while the native calls run.
   if (blocked || motion(fix?.coords.speed) === 'fast' || !getRadar(db).enabled) return;
   // One commit for every reminder at this site.
-  const claims = db.transaction(tx => [...site.itemIds].flatMap(itemId => claimAlert(tx, itemId, now) ?? []));
+  const claims = db.transaction(tx => {
+    // A reminder may have changed stores while the native checks were pending.
+    const site = sitesFor(activeTargets(tx), places).get(id);
+    return site ? [...site.itemIds].flatMap(itemId => claimAlert(tx, itemId, now) ?? []) : [];
+  });
   if (!claims.length) return;
   try {
     await sendArrivalAlert(claims.map(claim => claim.itemId));
