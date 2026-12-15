@@ -60,7 +60,7 @@ scripts/sign-play-bundle.sh /private/path/app-release.aab /private/path/PinMinde
 java -jar /trusted/path/bundletool.jar validate --bundle=/private/path/PinMinder-0.2.3.aab
 ```
 
-The signing script requires the expected upload certificate, rejects an already-signed input and writes a SHA-256 checksum. App Bundles use JAR signing. APKs use `apksigner` and the original app-signing key. Upload the signed `.aab` to Play's internal testing track. Internal app sharing can use a different signing certificate, so use the internal testing track for compatibility checks.
+The signing script requires the expected upload certificate, rejects an already-signed input and writes a SHA-256 checksum. Android signing certificates are self-signed, so JAR tools can report a self-signed certificate or untrusted chain. Verify the signature and the exact registered certificate fingerprint rather than treating those trust-store warnings as a different key. App Bundles use JAR signing. APKs use `apksigner` and the original app-signing key. Upload the signed `.aab` to Play's internal testing track. Internal app sharing can use a different signing certificate, so use the internal testing track for compatibility checks.
 
 For each later release, increase `versionCode` above every value already uploaded to Play or distributed through GitHub. Keep release builds off the debug signing configuration.
 
