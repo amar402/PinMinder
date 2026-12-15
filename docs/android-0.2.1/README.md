@@ -24,6 +24,8 @@ On a 412 × 892 dp emulator, we saved “Navy fleece pullover” at Walmart in 0
 
 ## What still took time
 
+[See how alert refresh changed in 0.2.2](../android-0.2.2/README.md)
+
 Both versions still showed “Updating alerts…” after 20 seconds in the emulator. In 0.2.1 we could switch alerts off and continue using the list during the wait. The test does not isolate GPS acquisition time from store lookup time.
 
 ## Test conditions

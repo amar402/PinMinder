@@ -39,6 +39,6 @@ The script sends the public difference between the unsigned and signed APKs as a
 
 After publication, download the APK and checksum from the release, compare them to the signed file, then update the download links, checksum and upgrade instructions in the [README](../../README.md#install-on-android).
 
-## Earlier release notes
+## Release notes
 
-[0.2.0](0.2.0.md) · [0.2.1](0.2.1.md)
+[0.2.0](0.2.0.md) · [0.2.1](0.2.1.md) · [0.2.2](0.2.2.md)

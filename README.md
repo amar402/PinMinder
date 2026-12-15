@@ -7,7 +7,7 @@
 [![Map Data: OpenStreetMap](https://img.shields.io/badge/Powered%20by-OpenStreetMap-7EBC6F.svg)](https://www.openstreetmap.org)
 [![Privacy: 100% Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-success.svg)](#privacy--security)
 
-[Download the Android APK](https://github.com/amar402/PinMinder/releases/download/v0.2.1/PinMinder-0.2.1.apk) · [Installation steps](#install-on-android) · [How to use on Android](#how-to-use-pinminder-on-android) · [iPhone and iPad](#iphone-and-ipad) · [How to use on iOS](#how-to-use-pinminder-on-ios) · [Before and after](docs/android-0.2.1/README.md)
+[Download the Android APK](https://github.com/amar402/PinMinder/releases/download/v0.2.2/PinMinder-0.2.2.apk) · [Installation steps](#install-on-android) · [How to use on Android](#how-to-use-pinminder-on-android) · [iPhone and iPad](#iphone-and-ipad) · [How to use on iOS](#how-to-use-pinminder-on-ios) · [Before and after](docs/android-0.2.2/README.md)
 
 > **Stop setting 5:00 PM alarms for errands you only run when you're in the neighborhood.**
 
@@ -21,26 +21,26 @@ When you enter a monitored area, **PinMinder** sends a private notification. Tap
 
 ## Install on Android
 
-**[Download PinMinder 0.2.1 APK](https://github.com/amar402/PinMinder/releases/download/v0.2.1/PinMinder-0.2.1.apk)** · [Release notes](https://github.com/amar402/PinMinder/releases/tag/v0.2.1) · [SHA-256 checksum](https://github.com/amar402/PinMinder/releases/download/v0.2.1/PinMinder-0.2.1.apk.sha256)
+**[Download PinMinder 0.2.2 APK](https://github.com/amar402/PinMinder/releases/download/v0.2.2/PinMinder-0.2.2.apk)** · [Release notes](https://github.com/amar402/PinMinder/releases/tag/v0.2.2) · [SHA-256 checksum](https://github.com/amar402/PinMinder/releases/download/v0.2.2/PinMinder-0.2.2.apk.sha256)
 
 Android 7.0 or newer · 69 MiB · ARM64, ARMv7 and x86-64. The APK runs on its own without Expo Go, a computer or a PinMinder account.
 
-1. Open the download link on your Android phone. If you use the release page, choose **PinMinder-0.2.1.apk** under **Assets**.
+1. Open the download link on your Android phone. If you use the release page, choose **PinMinder-0.2.2.apk** under **Assets**.
 2. Open the file from **Downloads**. If Android asks for permission, tap **Settings**, enable **Allow from this source** for the browser or file manager you used, then go back. Keep Play Protect enabled.
 3. Tap **Install** or **Update**, then **Open**. If you allowed installs from this source, you can turn that permission off again under **Settings → Apps → Special app access → Install unknown apps**. Menu names vary by device.
 
-**Updating from 0.2.0?** Install over the official APK to keep your reminders. If Android reports a signature conflict, check whether the old app was a development build. Uninstalling deletes the local list and photos.
+**Updating from 0.2.0 or 0.2.1?** Install over the official APK to keep your reminders. If Android reports a signature conflict, check whether the old app was a development build. Uninstalling deletes the local list and photos.
 
 <details>
 <summary>Verify the APK before installing</summary>
 
-The SHA-256 of <code>PinMinder-0.2.1.apk</code> is
+The SHA-256 of <code>PinMinder-0.2.2.apk</code> is
 
 ```text
-c01dcee4b2d7cababcb48a790f43a932f87dcaa230ec0b987de4048167a175aa
+212ba79c1cb1c9846a645480ee80903041b082a2b214519fd19a9ae552de10f3
 ```
 
-Run `sha256sum PinMinder-0.2.1.apk` on Linux, `shasum -a 256 PinMinder-0.2.1.apk` on macOS or `Get-FileHash .\PinMinder-0.2.1.apk -Algorithm SHA256` in PowerShell. If the result differs, discard the file and download it again from GitHub Releases.
+Run `sha256sum PinMinder-0.2.2.apk` on Linux, `shasum -a 256 PinMinder-0.2.2.apk` on macOS or `Get-FileHash .\PinMinder-0.2.2.apk -Algorithm SHA256` in PowerShell. If the result differs, discard the file and download it again from GitHub Releases.
 
 </details>
 
@@ -171,6 +171,7 @@ PinMinder/
 - [x] **v0.1.0 foundation** — Encrypted SQLite schema, retailer and store-type taxonomy, and automated checks.
 - [x] **v0.2.0 capture and nearby alerts** — Signed Android APK with capture, photos and native geofencing.
 - [x] **v0.2.1 Android interface** — Compact alerts, fixed Add and Save buttons, and earlier monitoring of saved places.
+- [x] **v0.2.2 alert refresh** — Limit foreground location waits to seven seconds and store lookups to eight. Let users retry if location is unavailable.
 - [ ] Verify camera capture, OCR and background alerts on physical Android and iOS devices.
 - [ ] **v0.3.0 smarter triggers** — Two-minute in-store dwell within a 50 m area and user-configurable cooldowns.
 - [ ] **v0.4.0 expanded workflows** — Mall grouping and JSON export/import.
