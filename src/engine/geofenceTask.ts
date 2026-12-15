@@ -3,11 +3,11 @@ import { and, eq, gt } from 'drizzle-orm';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
-import { Platform } from 'react-native';
+import { notificationBlocker, sendArrivalAlert } from './alerts';
 import { database } from '../db/database';
 import { activeTargets, claimAlert, getRadar, releaseFailedAlert } from '../db/reminders';
 import { cachedPois } from '../db/schema';
-import { ANCHOR, CHANNEL, refreshRadar, TASK } from './geofenceManager';
+import { ANCHOR, refreshRadar, TASK } from './geofenceManager';
 import { sitesFor } from './places';
 
 Notifications.setNotificationHandler({
@@ -32,18 +32,13 @@ TaskManager.defineTask<RegionEvent>(TASK, async ({ data, error }) => {
   const places = db.select().from(cachedPois).where(and(eq(cachedPois.osmId, id), gt(cachedPois.expiresAt, now))).all();
   if (store && openAt(places[0]?.openingHours, new Date(now)) === false) return;
   const site = sitesFor(activeTargets(db), places).get(id);
-  if (!site) return;
+  // Android may silently discard a notification if its channel was muted.
+  // Leave the reminder eligible for the next entry after permission returns.
+  if (!site || await notificationBlocker() || !getRadar(db).enabled) return;
   const claimed = [...site.itemIds].filter(itemId => claimAlert(db, itemId, now));
   if (!claimed.length) return;
   try {
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: claimed.length === 1 ? 'A reminder is nearby' : `${claimed.length} reminders nearby`,
-        body: 'Open PinMinder to see what you saved.',
-        data: claimed.length === 1 ? { itemId: claimed[0] } : {},
-      },
-      trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null,
-    });
+    await sendArrivalAlert(claimed);
   } catch (reason) {
     for (const itemId of claimed) releaseFailedAlert(db, itemId, now);
     throw reason;

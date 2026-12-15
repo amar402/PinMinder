@@ -1,18 +1,32 @@
 import { motion } from './eligibility';
 import { eq } from 'drizzle-orm';
 import * as Location from 'expo-location';
-import { AndroidImportance, IosAuthorizationStatus, requestPermissionsAsync, setNotificationChannelAsync } from 'expo-notifications';
-import { Platform } from 'react-native';
+import { AlertSettingsError, notificationBlocker } from './alerts';
 import { confirmNearbyAlerts } from '../components/locationConsent';
 import { database } from '../db/database';
 import { activeTargets, cachedPlaces, getRadar, saveLookup } from '../db/reminders';
 import { lookups, radar } from '../db/schema';
 import { buildQuery, CACHE_TTL, fetchPlaces, REQUEST_INTERVAL, searchBoxes } from './overpassClient';
-import { ANCHOR_RADIUS, distance, nearestSites, PASS_BY_RADIUS, sitesFor, type Point } from './places';
+import { ANCHOR_RADIUS, distance, MAX_SITES, nearestSites, PASS_BY_RADIUS, sitesFor, type Point, type Site } from './places';
 
 export const TASK = 'pinminder-geofences-v1';
 export const ANCHOR = 'anchor';
-export const CHANNEL = 'nearby-reminders';
+
+function requirePrecise(permission: Location.LocationPermissionResponse) {
+  if (!permission.granted || (permission.android && permission.android.accuracy !== 'fine') || permission.ios?.accuracy === 'reduced') {
+    throw new AlertSettingsError('Allow precise location in Settings to enable nearby alerts.');
+  }
+}
+
+function entryRegion({ latitude, longitude, id }: Site, speed?: number | null): Location.LocationRegion {
+  const walking = !id.startsWith('pin/') && motion(speed) === 'walking';
+  return { latitude, longitude, identifier: id, radius: walking ? 200 : PASS_BY_RADIUS, notifyOnEnter: true, notifyOnExit: false };
+}
+
+function summary(count: number) {
+  return count === 0 ? 'No matching places found nearby.'
+    : `Watching ${count} ${count === 1 ? 'place' : 'places'}.`;
+}
 
 // Expo's one-shot native request can outlive the screen. Only use a result
 // while this refresh is active, even if the OS delivers a fix much later.
@@ -51,17 +65,11 @@ export async function setMonitoring(enabled: boolean, onChange?: (value: boolean
   const db = await database();
   if (enabled) {
     if (!(await confirmNearbyAlerts())) return 'Nearby alerts are off.';
-    if (Platform.OS === 'android') await setNotificationChannelAsync(CHANNEL, {
-      name: 'Nearby reminders', importance: AndroidImportance.DEFAULT,
-    });
-    const alerts = await requestPermissionsAsync();
-    if (!alerts.granted && alerts.ios?.status !== IosAuthorizationStatus.PROVISIONAL) {
-      throw new Error('Allow notifications in Settings to enable nearby alerts.');
-    }
-    const foreground = await Location.requestForegroundPermissionsAsync();
-    if (!foreground.granted || foreground.android?.accuracy === 'coarse') throw new Error('Allow precise location in Settings to enable nearby alerts.');
+    const blocked = await notificationBlocker(true);
+    if (blocked) throw new AlertSettingsError(blocked);
+    requirePrecise(await Location.requestForegroundPermissionsAsync());
     const background = await Location.requestBackgroundPermissionsAsync();
-    if (!background.granted) throw new Error('Set location to Always or Allow all the time in Settings to enable nearby alerts.');
+    if (!background.granted) throw new AlertSettingsError('Set location to Always or Allow all the time in Settings to enable nearby alerts.');
   }
   db.update(radar).set({ enabled }).where(eq(radar.id, 1)).run();
   if (!enabled) lookup?.abort();
@@ -78,8 +86,25 @@ async function reconcile(anchorExited: boolean): Promise<string> {
     db.update(radar).set({ anchorLat: null, anchorLon: null }).where(eq(radar.id, 1)).run();
     return state.enabled ? 'Add an active reminder to monitor a place.' : 'Nearby alerts are off.';
   }
-  if (!(await Location.getBackgroundPermissionsAsync()).granted) throw new Error('Restore background location in Settings to resume nearby alerts.');
+  const blocked = await notificationBlocker();
+  if (blocked) throw new AlertSettingsError(blocked);
+  requirePrecise(await Location.getForegroundPermissionsAsync());
+  if (!(await Location.getBackgroundPermissionsAsync()).granted) {
+    throw new AlertSettingsError('Restore background location in Settings to resume nearby alerts.');
+  }
+  if (!await Location.hasServicesEnabledAsync()) return 'Turn on device location, then tap Refresh.';
   if (!getRadar(db).enabled) return 'Nearby alerts are off.';
+
+  // No position or moving search area is needed when every saved pin fits.
+  // Count distinct regions, since several reminders can share one pin.
+  if (targets.every(target => target.targetType === 'EXACT_PIN')) {
+    const pins = sitesFor(targets, []);
+    if (pins.size > 0 && pins.size <= MAX_SITES) {
+      await Location.startGeofencingAsync(TASK, Array.from(pins.values(), pin => entryRegion(pin)));
+      db.update(radar).set({ anchorLat: null, anchorLon: null }).where(eq(radar.id, 1)).run();
+      return summary(pins.size);
+    }
+  }
   const controller = new AbortController();
   lookup = controller;
   const point = await currentPoint(anchorExited, controller.signal).finally(() => { lookup = undefined; });
@@ -97,9 +122,7 @@ async function reconcile(anchorExited: boolean): Promise<string> {
     const sites = nearestSites(here, sitesFor(currentTargets, places).values());
     const regions: Location.LocationRegion[] = [
       { ...anchor, identifier: ANCHOR, radius: ANCHOR_RADIUS, notifyOnEnter: false, notifyOnExit: true },
-      ...sites.map(({ latitude, longitude, id }) => ({
-        latitude, longitude, identifier: id, radius: !id.startsWith("pin/") && motion(speed) === "walking" ? 200 : PASS_BY_RADIUS, notifyOnEnter: true, notifyOnExit: false,
-      })),
+      ...sites.map(site => entryRegion(site, speed)),
     ];
     await Location.startGeofencingAsync(TASK, regions);
     db.update(radar).set({ anchorLat: anchor.latitude, anchorLon: anchor.longitude }).where(eq(radar.id, 1)).run();
@@ -133,9 +156,7 @@ async function reconcile(anchorExited: boolean): Promise<string> {
   const currentTargets = activeTargets(db);
   if (!currentTargets.length) return reconcile(false);
   const count = await register(currentTargets);
-  const summary = count === 0 ? 'No matching places found nearby.'
-    : `Watching ${count} ${count === 1 ? 'place' : 'places'}.`;
-  return summary + notice;
+  return summary(count) + notice;
 }
 
 // Expo replaces the entire native list. Apply refreshes in order when several edits arrive.

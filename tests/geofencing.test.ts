@@ -6,6 +6,7 @@ import * as TaskManager from 'expo-task-manager';
 import { database } from '../src/db/database';
 import { addReminder, getRadar, type Draft } from '../src/db/reminders';
 import { items } from '../src/db/schema';
+import { AlertSettingsError, sendTestAlert } from '../src/engine/alerts';
 import { ANCHOR, getCurrentPin, refreshRadar, setMonitoring, TASK } from '../src/engine/geofenceManager';
 import { fetchPlaces } from '../src/engine/overpassClient';
 import '../src/engine/geofenceTask';
@@ -17,11 +18,13 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => jest.requireActual('node:cry
 jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3 }, GeofencingEventType: { Enter: 1, Exit: 2 },
   getLastKnownPositionAsync: jest.fn(), getCurrentPositionAsync: jest.fn(), hasStartedGeofencingAsync: jest.fn(),
+  hasServicesEnabledAsync: jest.fn(), getForegroundPermissionsAsync: jest.fn(),
   getBackgroundPermissionsAsync: jest.fn(), requestForegroundPermissionsAsync: jest.fn(), requestBackgroundPermissionsAsync: jest.fn(),
   startGeofencingAsync: jest.fn(), stopGeofencingAsync: jest.fn(),
 }));
 jest.mock('expo-notifications', () => ({
-  AndroidImportance: { DEFAULT: 3 }, IosAuthorizationStatus: { PROVISIONAL: 3 },
+  AndroidImportance: { NONE: 2, DEFAULT: 5 }, IosAuthorizationStatus: { PROVISIONAL: 3 },
+  getPermissionsAsync: jest.fn(), getNotificationChannelAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(), setNotificationChannelAsync: jest.fn(),
   setNotificationHandler: jest.fn(), scheduleNotificationAsync: jest.fn(),
 }));
@@ -38,6 +41,9 @@ beforeEach(() => {
   store = testStore();
   jest.mocked(database).mockResolvedValue(store.db);
   const allowed = { granted: true } as Location.LocationPermissionResponse;
+  jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValue(true);
+  jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue(allowed);
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as Notifications.NotificationPermissionsStatus);
   jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValue(allowed);
   jest.mocked(Location.requestBackgroundPermissionsAsync).mockResolvedValue(allowed);
   jest.mocked(Location.getBackgroundPermissionsAsync).mockResolvedValue(allowed);
@@ -71,7 +77,7 @@ test('denied background permission keeps monitoring off and avoids store lookups
 });
 
 test('an anchor exit requests a fresh fix and replaces the old anchor', async () => {
-  addReminder(store.db, draft);
+  for (let i = 0; i < 16; i++) addReminder(store.db, { ...draft, targetValue: '0,' + i });
   await setMonitoring(true);
   jest.mocked(Location.getCurrentPositionAsync).mockResolvedValue({ coords: { latitude: 0.06, longitude: 0.04 } } as Location.LocationObject);
   await handleRegion({ data: { eventType: Location.GeofencingEventType.Exit, region: { identifier: ANCHOR } } });
@@ -152,7 +158,7 @@ test('an exact pin is armed before a slow lookup and queued refreshes coalesce',
 test('a missing location releases the refresh queue and a late fix cannot overwrite the retry', async () => {
   jest.useFakeTimers();
   try {
-    addReminder(store.db, draft);
+    for (let i = 0; i < 16; i++) addReminder(store.db, { ...draft, targetValue: '0,' + i });
     let deliver!: (fix: Location.LocationObject) => void;
     jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValueOnce(null);
     jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(new Promise(resolve => { deliver = resolve; }));
@@ -160,7 +166,7 @@ test('a missing location releases the refresh queue and a late fix cannot overwr
     await jest.advanceTimersByTimeAsync(7000);
     expect(await waiting).toMatch(/tap Refresh/);
     expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
-    expect(await refreshRadar()).toMatch(/Watching 1 place/);
+    expect(await refreshRadar()).toMatch(/Watching 15 places/);
     deliver({ coords: { latitude: 20, longitude: 20 } } as Location.LocationObject);
     await jest.advanceTimersByTimeAsync(1);
     expect(Location.startGeofencingAsync).toHaveBeenCalledTimes(1);
@@ -171,7 +177,7 @@ test('a missing location releases the refresh queue and a late fix cannot overwr
 });
 
 test('switching off during a stalled location read immediately cancels the refresh', async () => {
-  addReminder(store.db, draft);
+  addReminder(store.db, { ...draft, targetType: 'CATEGORY', targetValue: 'Electronics' });
   let ready!: () => void;
   const started = new Promise<void>(resolve => { ready = resolve; });
   let finish!: () => void;
@@ -213,4 +219,88 @@ test('declining the disclosure keeps monitoring off without requesting native pe
   expect(Location.requestBackgroundPermissionsAsync).not.toHaveBeenCalled();
   expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
   expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
+});
+
+test('15 distinct saved pins skip all location fixes, store requests and the exit anchor', async () => {
+  for (let i = 0; i < 15; i++) addReminder(store.db, { ...draft, targetValue: '0,' + i });
+  addReminder(store.db, { ...draft, targetValue: '0.0,0.0' });
+  expect(await setMonitoring(true)).toBe('Watching 15 places.');
+  expect(Location.getLastKnownPositionAsync).not.toHaveBeenCalled();
+  expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  expect(fetchPlaces).not.toHaveBeenCalled();
+  const regions = jest.mocked(Location.startGeofencingAsync).mock.calls[0]![1]!;
+  expect(regions).toHaveLength(15);
+  expect(regions.every(r => r.identifier?.startsWith('pin/') && r.radius === 500 && r.notifyOnEnter && !r.notifyOnExit)).toBe(true);
+  await enter('pin/0,0');
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({
+    content: expect.objectContaining({ title: '2 reminders nearby', data: {} }),
+  }));
+});
+
+test('removing the last store replaces the search area with just the remaining pin', async () => {
+  addReminder(store.db, draft);
+  const brand = addReminder(store.db, { ...draft, targetType: 'BRAND', targetValue: 'Best Buy' });
+  jest.mocked(fetchPlaces).mockResolvedValueOnce([]);
+  await setMonitoring(true);
+  expect(getRadar(store.db).anchorLat).toBe(0);
+  store.db.delete(items).where(eq(items.id, brand)).run();
+  expect(await refreshRadar()).toBe('Watching 1 place.');
+  expect(getRadar(store.db)).toMatchObject({ anchorLat: null, anchorLon: null });
+  expect(Location.startGeofencingAsync).toHaveBeenLastCalledWith(TASK, [
+    expect.objectContaining({ identifier: 'pin/0,0' }),
+  ]);
+});
+
+test('a test alert opens the selected item without revealing it or using location or cooldown', async () => {
+  const itemId = addReminder(store.db, draft);
+  await sendTestAlert(itemId);
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({
+    content: { title: 'PinMinder test alert', body: 'Tap to open your reminder. This test skips location.', data: { itemId } },
+  }));
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+  expect(Location.getLastKnownPositionAsync).not.toHaveBeenCalled();
+  expect(getRadar(store.db).enabled).toBe(false);
+  await setMonitoring(true);
+  await enter('pin/0,0');
+  await sendTestAlert(itemId);
+  await enter('pin/0,0');
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(3);
+});
+
+test('a test alert explains denied permission without requesting location', async () => {
+  jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValueOnce({ granted: false } as Notifications.NotificationPermissionsStatus);
+  await expect(sendTestAlert('example')).rejects.toThrow(AlertSettingsError);
+  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+});
+
+test('revoked notification permission blocks refresh and preserves the next entry', async () => {
+  addReminder(store.db, draft);
+  await setMonitoring(true);
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: false } as Notifications.NotificationPermissionsStatus);
+  await expect(refreshRadar()).rejects.toThrow(/notifications/);
+  await enter('pin/0,0');
+  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: true } as Notifications.NotificationPermissionsStatus);
+  await enter('pin/0,0');
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+});
+
+test.each([{ android: { accuracy: 'coarse' } }, { ios: { accuracy: 'reduced' } }])(
+  'refresh reports lost precision before relaying a store search (%j)', async details => {
+    addReminder(store.db, { ...draft, targetType: 'BRAND', targetValue: 'Best Buy' });
+    jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValueOnce({ granted: true, ...details } as Location.LocationPermissionResponse);
+    await expect(setMonitoring(true)).rejects.toThrow(/precise location/);
+    expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
+    expect(fetchPlaces).not.toHaveBeenCalled();
+  },
+);
+
+test('disabled device location cannot produce a watching status and recovers on refresh', async () => {
+  addReminder(store.db, draft);
+  jest.mocked(Location.hasServicesEnabledAsync).mockResolvedValueOnce(false);
+  expect(await setMonitoring(true)).toMatch(/Turn on device location/);
+  expect(Location.startGeofencingAsync).not.toHaveBeenCalled();
+  expect(await refreshRadar()).toBe('Watching 1 place.');
 });

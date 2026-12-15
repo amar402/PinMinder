@@ -14,11 +14,41 @@ import { Button, color, styles } from './src/components/controls';
 import { database, type Database } from './src/db/database';
 import { addReminder, getRadar, listReminders, type Reminder } from './src/db/reminders';
 import { items, photos } from './src/db/schema';
+import { AlertSettingsError, sendTestAlert } from './src/engine/alerts';
 import { refreshRadar, setMonitoring } from './src/engine/geofenceManager';
 import { CaptureScreen } from './src/screens/CaptureScreen';
 
 const message = (reason: unknown) => reason instanceof Error ? reason.message : 'Please try again.';
 const targetLabel = (item: Reminder) => item.targetType === 'EXACT_PIN' ? 'Pin · ' + item.targetValue : item.targetValue;
+
+function openSettings() {
+  void Linking.openSettings().catch(() => Alert.alert('Open PinMinder in your device settings.'));
+}
+
+function TestAlert({ itemId }: { itemId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState('');
+  const [settings, setSettings] = useState(false);
+  async function test() {
+    setBusy(true);
+    setResult('');
+    setSettings(false);
+    try {
+      await sendTestAlert(itemId);
+      setResult('Check your notifications. This test skips location and leaves your next alert available.');
+    } catch (reason) {
+      setSettings(reason instanceof AlertSettingsError);
+      setResult(message(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <>
+    <Button label={busy ? 'Sending…' : 'Send test alert'} secondary disabled={busy} onPress={() => void test()} />
+    {!!result && <Text accessibilityLiveRegion="polite" style={styles.body}>{result}</Text>}
+    {settings && <Button secondary label="Open settings" onPress={openSettings} />}
+  </>;
+}
 
 function Detail({ db, item, close, changed }: { db: Database; item: Reminder; close: () => void; changed: () => void }) {
   const photo = item.photoId ? db.select({ jpeg: photos.jpeg }).from(photos).where(eq(photos.itemId, item.id)).get()?.jpeg : null;
@@ -37,6 +67,7 @@ function Detail({ db, item, close, changed }: { db: Database; item: Reminder; cl
     <Button label={item.status === 'COMPLETED' ? 'Reopen reminder' : 'Mark complete'} onPress={() => apply(() => {
       db.update(items).set({ status: item.status === 'COMPLETED' ? 'ACTIVE' : 'COMPLETED' }).where(eq(items.id, item.id)).run();
     })} />
+    {item.status === 'ACTIVE' && <TestAlert key={item.id} itemId={item.id} />}
     <Button secondary label="Delete reminder" onPress={() => Alert.alert('Delete this reminder?', item.title, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => apply(() => db.delete(items).where(eq(items.id, item.id)).run()) },
@@ -51,6 +82,7 @@ function Home() {
   const [requesting, setRequesting] = useState(false);
   // A pending refresh has no result yet. Keep the label and spinner in sync.
   const [status, setStatus] = useState<string | null>('Nearby alerts off');
+  const [showSettings, setShowSettings] = useState(false);
   const syncing = status === null;
   const alertLabel = status ?? 'Updating alerts…';
   const [loadError, setLoadError] = useState('');
@@ -91,11 +123,15 @@ function Home() {
   const sync = useCallback(async (operation: () => Promise<string> = refreshRadar) => {
     const id = ++revision.current;
     setStatus(null);
+    setShowSettings(false);
     try {
       const result = await operation();
       if (id === revision.current) setStatus(result);
     } catch (reason) {
-      if (id === revision.current) setStatus(message(reason));
+      if (id === revision.current) {
+        setStatus(message(reason));
+        setShowSettings(reason instanceof AlertSettingsError);
+      }
     }
   }, []);
 
@@ -160,6 +196,7 @@ function Home() {
                 trackColor={{true: color.blue, false: '#77867E'}} thumbColor={color.white}
                 disabled={requesting} onValueChange={() => void toggle()}/>
             </View>
+            {showSettings && <Button label="Open settings" secondary onPress={openSettings} />}
             <View style={home.tabs}>
               {['Active', 'Completed'].map((label, i) => {
                 const selectedTab = completed === Boolean(i);
