@@ -12,12 +12,7 @@ Update the Drizzle declarations in `src/db/schema.ts` and add a versioned forwar
 
 ## Physical-device check
 
-1. On a fresh install, create an exact-pin reminder in airplane mode. Attach a camera photo and notes. Restart the app and verify that both are present.
-2. Enable nearby alerts, allow background location, then enter the 500 m region from outside it. Open the notification and verify the item. Repeat the entry within 24 hours to check the cooldown.
-3. With connectivity restored, add a retailer that has a mapped branch near the test location. Refresh and check the registered-place count. Turn off alerts, relaunch, and confirm that the list is still accessible.
-4. Complete or delete a reminder. Verify it stops contributing monitored places. Check the denied-permission and disabled-location flows on both platforms.
-
-Use a public test location in examples. Keep personal coordinates, receipts, product photos and device logs with identifying details out of public issues.
+Use the [physical phone walkthrough](docs/testing/README.md) to separate test notifications, locked-screen arrivals and store discovery. Share delays and failures as well as successes in a [device test report](https://github.com/myeraWorks/PinMinder/issues/new?template=device-test.yml). Keep routes, photos, receipts and identifying logs private.
 
 ### Device checks for smarter reminders
 

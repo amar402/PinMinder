@@ -69,7 +69,7 @@ def tap(label, field=False):
                     "Navy",
                 ):
                     continue
-                if label == "Save reminder":
+                if label == "Save reminder" and not (out / "05-save.png").exists():
                     snap("05-save")
                 ty = min((y + b) // 2, h - (100 if density == 240 else 60))
                 sh(f"input tap {(x + r) // 2} {ty}")
@@ -87,6 +87,105 @@ def tap(label, field=False):
 def swipe():
     sh(f"input swipe {w // 2} {int(h * 0.78)} {w // 2} {int(h * 0.25)} 400")
     time.sleep(0.5)
+
+
+def press_node(node):
+    x, y, r, b = map(int, re.findall(r"\d+", node.get("bounds")))
+    assert r > x and b > y, "Control not visible"
+    sh(f"input tap {(x + r) // 2} {(y + b) // 2}")
+    time.sleep(0.7)
+
+
+def wait_node(predicate, error):
+    for _ in range(5):
+        for node in tree():
+            if predicate(node):
+                return node
+        time.sleep(0.5)
+    raise AssertionError(error)
+
+
+def label(node):
+    return node.get("text") or node.get("content-desc", "")
+
+
+def check_test_alert():
+    # Do this before the location flow or any adb permission grants.
+    tap("Send test alert")
+    allow = wait_node(
+        lambda n: n.get("resource-id", "").endswith("/permission_allow_button"),
+        "Expected a fresh notification permission prompt",
+    )
+    snap("07-notification-permission")
+    press_node(allow)
+    wait_node(
+        lambda n: n.get("text", "").startswith("Check your notifications"),
+        "Test notification request did not finish",
+    )
+    snap("07-sent")
+    tap("Close")
+    wait_node(lambda n: label(n) == "Active", "Detail was still open")
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(1)
+    sh("cmd statusbar expand-notifications")
+    time.sleep(1)
+    for _ in range(3):
+        match = next((n for n in tree() if n.get("package") == "com.android.systemui"
+                      and n.get("text", "").startswith("PinMinder test alert")), None)
+        if match is not None:
+            break
+        swipe()
+    assert match is not None, "Android did not show the test alert in the notification shade"
+    snap("07-notification")
+    press_node(match)
+    wait_node(lambda n: label(n) == "Mark complete", "Tap did not reopen reminder details")
+    titles = [label(n) for n in tree()]
+    assert "Navy fleece pullover" in titles and "Walmart" in titles, "Wrong reminder opened"
+    snap("07-opened")
+    print("Android displayed the test notification and tapping it reopened the saved item", flush=True)
+
+
+def check_exact_pin():
+    # Leave only the exact pin active. This flow must register a place even if
+    # the store search above took the unavailable-location recovery path.
+    tap("Cancel")
+    tap("Navy")
+    tap("Mark complete")
+    tap("Add reminder")
+    tap("", True)
+    sh("input text Return%slibrary%sbook")
+    time.sleep(0.5)
+    if "mInputShown=true" in sh("dumpsys input_method"):
+        sh("input keyevent 4")
+    time.sleep(0.6)
+    tap("Exact pin")
+    if w == 640:
+        sh("input swipe 320 838 320 542 650")
+        time.sleep(0.7)
+    coordinate = wait_node(
+        lambda n: n.get("class", "").endswith("EditText")
+        and (n.get("content-desc") == "Latitude, longitude"
+             or n.get("text", "").startswith("12.9716")),
+        "Could not find the coordinates field",
+    )
+    press_node(coordinate)
+    sh("input text 12.9716,77.5946")
+    time.sleep(0.5)
+    if "mInputShown=true" in sh("dumpsys input_method"):
+        sh("input keyevent 4")
+    time.sleep(0.6)
+    snap("15-pin-entry")
+    tap("Save reminder")
+    wait_node(lambda n: n.get("content-desc", "").startswith("Return library book"),
+              "Pin was not saved")
+    tap("Enable nearby alerts")
+    wait_node(lambda n: n.get("text") == "Watching 1 place.",
+              "Exact pin registration did not finish")
+    snap("16-pin-ready")
+    print("PinMinder requested one exact-pin region from the OS", flush=True)
+    tap("Turn off alerts")
+    wait_node(lambda n: n.get("text", "").startswith("Nearby alerts are off"),
+              "Pin monitoring did not switch off")
 
 
 pkg = "io.github.amar402.pinminder"
@@ -148,6 +247,7 @@ try:
     if upgrade:
         print("Saved reminder and retailer survived update")
         sys.exit(0)
+    check_test_alert()
     tap("Mark complete")
     tap("Completed")
     snap("08-completed")
@@ -176,7 +276,6 @@ try:
         snap("10-location" + str(i))
     sh("am force-stop " + pkg)
     for perm in [
-        "POST_NOTIFICATIONS",
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
         "ACCESS_BACKGROUND_LOCATION",
@@ -228,6 +327,7 @@ try:
     assert any(
         "title of 1" in (n.get("text", "") + n.get("content-desc", "")) for n in tree()
     )
+    check_exact_pin()
 except Exception:
     snap("failure")
     raise

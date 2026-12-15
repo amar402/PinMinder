@@ -8,7 +8,9 @@ The app, tests and release workflows live on `main`. Each public release has a G
 
 Choose **Actions → Android walkthrough → Run workflow → main**. The workflow verifies the APK digests from GitHub Releases. Android 13 emulators run the latest APK on a 320 × 568 dp phone and a 1280 × 800 dp tablet with EDGE bandwidth and latency. A third job saves a reminder in the preceding version, installs the latest APK over it and checks the title and retailer.
 
-Download the `screens-*` artifacts from that run for screenshots and logs. The [walkthrough](../../scripts/walk.py) changes emulator settings and grants permissions. Use disposable emulators. It does not establish real GPS accuracy or delivery on physical devices.
+Download the `screens-*` artifacts from that run for screenshots and logs. Use disposable emulators. The [walkthrough](../../scripts/walk.py) changes display settings and simulates coordinates.
+
+From 0.2.4, the phone and tablet must grant notification permission through the Android prompt, find **PinMinder test alert** in the system notification shade and tap it to reopen the saved reminder. This happens before granting any location permissions. The location flow still uses ADB to grant location access. The retailer check accepts a bounded recovery message if no fix is available. A separate exact-pin check requires **Watching 1 place**. None of these checks measures a [locked physical phone arrival](../testing/README.md).
 
 ## Build and sign
 
@@ -43,4 +45,4 @@ After publication, download the APK and checksum from the release, compare them 
 
 ## Release notes
 
-[0.2.0](0.2.0.md) · [0.2.1](0.2.1.md) · [0.2.2](0.2.2.md)
+[0.2.0](0.2.0.md) · [0.2.1](0.2.1.md) · [0.2.2](0.2.2.md) · [0.2.3](0.2.3.md) · [0.2.4](0.2.4.md)

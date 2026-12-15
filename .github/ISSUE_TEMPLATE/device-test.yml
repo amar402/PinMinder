@@ -1,0 +1,66 @@
+name: Physical device test
+description: Report a real phone test, including a missed, delayed or successful arrival.
+title: "[Device test] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Follow the [phone test](https://github.com/myeraWorks/PinMinder/blob/main/docs/testing/README.md).
+        This report is public. Omit exact locations, timestamps, identifiers, personal shopping details, raw logs and screenshots with other notifications.
+  - type: input
+    id: device
+    attributes:
+      label: Phone model, OS version and PinMinder version or commit
+      placeholder: "Model / OS version / app version"
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: What did you test?
+      options:
+        - Exact pin
+        - Retailer
+        - Store type
+        - Test notification only
+        - Camera or OCR only
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Conditions and permissions
+      description: Include precise and background location, notifications, battery saver, network, screen lock and the app status before the walk.
+    validations:
+      required: true
+  - type: dropdown
+    id: notification
+    attributes:
+      label: Send test alert
+      options:
+        - Appeared and opened the right item
+        - Appeared but did not open the right item
+        - Missing or blocked
+        - Not tested
+    validations:
+      required: true
+  - type: dropdown
+    id: arrival
+    attributes:
+      label: Actual arrival
+      options:
+        - Alert while locked in the background
+        - Alert only after unlocking or opening the app
+        - Alert during setup before arrival
+        - No alert within the test window
+        - Could not enable monitoring or find a match
+        - Not tested
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened?
+      description: Include approximate delay or wait duration, whether tapping opened the right item, any duplicates and what changed on retry. For camera tests, describe the result without attaching private images.
+    validations:
+      required: true
